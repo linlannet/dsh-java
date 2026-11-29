@@ -1286,6 +1286,7 @@ MySQL 承载结构化状态和事件（默认 profile）；standalone profile �
 | [`docs/java-plugin-development.md`](docs/md/java-plugin-development.md) | 插件开发指南：Archetype 命令、代码模板、HTTP 安装示例 |
 | [`docs/plugin-development-tutorial.md`](docs/md/plugin-development-tutorial.md) | 插件开发实战教程：基于 dsh-java-mysql，从 Tool 编写到 JAR 上传验证 |
 | [`docs/plugin-design-implementation.md`](docs/md/plugin-design-implementation.md) | 插件设计与实现方案：理论架构、ClassLoader、生命周期、对话时序与安全边界 |
+| [`docs/publishing.md`](docs/md/publishing.md) | 双通道发布指南：GitHub Packages（默认）与 Maven Central（-Pcentral）、认证与 CI |
 
 
 ## 参与贡献
@@ -1312,7 +1313,9 @@ git push origin --tags
 git tag -d 1.0.0
 
 本地编译：mvn clean install
-发布中央库：mvn clean deploy
+发布 GitHub Packages（默认）：mvn clean deploy
+发布 Maven Central：mvn clean -Pcentral deploy
+双通道配置、认证与 CI 说明见 docs/md/publishing.md
 
 ```
 6. 其他

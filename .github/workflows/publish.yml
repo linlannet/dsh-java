@@ -1,0 +1,80 @@
+name: Publish Maven Artifacts
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: '发布通道'
+        required: true
+        default: github
+        type: choice
+        options:
+          - github
+          - central
+
+jobs:
+  publish:
+    name: Publish to ${{ github.event_name == 'release' && 'GitHub Packages' || inputs.channel }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Resolve channel
+        id: channel
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            echo "value=github" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=${{ inputs.channel }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      # ── 通道一：GitHub Packages（默认；无需 GPG / Sonatype） ──
+      # setup-java 的 server-id=github 会自动生成含 <server id=github> 的 settings.xml
+      - uses: actions/setup-java@v4
+        if: steps.channel.outputs.value == 'github'
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          server-id: github
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+
+      - name: Deploy to GitHub Packages
+        if: steps.channel.outputs.value == 'github'
+        run: mvn -B deploy -DskipTests
+        env:
+          MAVEN_USERNAME: ${{ github.actor }}
+          MAVEN_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+
+      # ── 通道二：Maven Central（需 GPG 密钥 + Sonatype token） ──
+      # setup-java 的 server-id=central 对应 pom 中 central 插件的 publishingServerId=central
+      - uses: actions/setup-java@v4
+        if: steps.channel.outputs.value == 'central'
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          server-id: central
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+
+      - name: Import GPG key
+        if: steps.channel.outputs.value == 'central'
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+        run: echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+
+      - name: Deploy to Maven Central
+        if: steps.channel.outputs.value == 'central'
+        run: mvn -B -Pcentral deploy -DskipTests
+        env:
+          MAVEN_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}

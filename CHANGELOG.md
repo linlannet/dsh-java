@@ -48,6 +48,7 @@
   - **plugins/dsh-connector-providers**：真实渠道 Provider 插件（P0）：实现 `IConnectorAccountPort` 注册飞书 / 企业微信 / 钉钉（`connectorId=feishu/wecom/dingtalk`），均为服务端取号——飞书 `app_id/app_secret` 换 `tenant_access_token`、企业微信 `corpid/corpsecret` 换 `access_token`、钉钉 `appKey/appSecret` 换 `accessToken`（新版 `/v1.0/oauth2/accessToken`）；统一用 JDK `HttpClient`、不引第三方 HTTP 依赖，令牌仅以 AES-GCM 缓存在服务端进程内、不进 DTO/日志；缺凭据分别抛 `FEISHU/WECOM/DINGTALK_CREDENTIALS_REQUIRED`，取号失败抛 `*_TOKEN_FETCH_FAILED`/`*_TOKEN_REJECTED`；入口类 `ConnectorProvidersPlugin` 统一注册，已在根 `pom.xml` 与 `harness.yml` preset 注册（`auto-start`），Notion/Linear（交互式 OAuth）可按同模板接入
   - **文档与 AI 可发现性**：新增 `AGENTS.md`、`llms.txt`、`docs/md/ai-discoverability.md` 与 [docs/spec/0.2.3/error-codes.md](docs/spec/0.2.3/error-codes.md)（通用码、17 个子系统码表、旧→新映射）
 - **更新**：
+  - **构建与发布**：改为双通道——默认 `mvn deploy` 发布到 GitHub Packages（`github` profile + distributionManagement，无需 GPG/Sonatype）；`mvn -Pcentral deploy` 保留原 Maven Central 发布（GPG + central-publishing 插件移入 `central` profile）。新增 `.github/workflows/publish.yml`（Release 触发默认 GitHub Packages，手动可选 central）与 `docs/md/publishing.md` 指南；archetype 模块两通道均跳过
   - **dsh-java-app**：EMIS「开启登录入口」勾选改为即时保存并提示，移除「保存设置」按钮（与 desktop 行为一致）
   - 全模块 pom 版本 `0.2.2` → `0.2.3`
   - `ApiKeyAuthInterceptor` 重新接入设备级 Bearer Token 校验（`devt_` 前缀，吊销后立即 401）

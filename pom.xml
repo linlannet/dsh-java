@@ -163,38 +163,75 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- GPG 签名 -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-gpg-plugin</artifactId>
-                <version>${maven.gpg.version}</version>
-                <executions>
-                    <execution>
-                        <id>sign-all-artifacts</id>
-                        <phase>verify</phase>
-                        <goals><goal>sign</goal></goals>
-                    </execution>
-                </executions>
-                <configuration>
-                    <keyname>linlannet</keyname>
-                    <gpgArguments>
-                        <arg>--pinentry-mode</arg>
-                        <arg>loopback</arg>
-                    </gpgArguments>
-                </configuration>
-            </plugin>
-            <!-- 发布到 Maven Central (https://central.sonatype.org/) -->
-            <plugin>
-                <groupId>org.sonatype.central</groupId>
-                <artifactId>central-publishing-maven-plugin</artifactId>
-                <version>${maven.sonatype.version}</version>
-                <extensions>true</extensions>
-                <configuration>
-                    <publishingServerId>central</publishingServerId>
-                    <autoPublish>true</autoPublish>
-                    <centralSnapshotsUrl>https://central.sonatype.com/repository/maven-snapshots/</centralSnapshotsUrl>
-                </configuration>
-            </plugin>
         </plugins>
     </build>
+
+    <!--
+      双通道发布：
+      - 默认（mvn deploy）→ GitHub Packages（无需 GPG / Sonatype 账号）
+      - -Pcentral → Maven Central（保留原有 GPG 签名 + central-publishing 插件）
+      两个通道都发布 source/javadoc；archetype 模块在两个通道均跳过。
+    -->
+    <profiles>
+        <!-- 通道一：GitHub Packages（默认） -->
+        <profile>
+            <id>github</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
+            <distributionManagement>
+                <repository>
+                    <id>github</id>
+                    <name>GitHub linlannet Apache Maven Packages</name>
+                    <url>https://maven.pkg.github.com/linlannet/dsh-java</url>
+                </repository>
+                <snapshotRepository>
+                    <id>github</id>
+                    <name>GitHub linlannet Apache Maven Snapshots</name>
+                    <url>https://maven.pkg.github.com/linlannet/dsh-java</url>
+                </snapshotRepository>
+            </distributionManagement>
+        </profile>
+
+        <!-- 通道二：Maven Central（原有发布方式） -->
+        <profile>
+            <id>central</id>
+            <build>
+                <plugins>
+                    <!-- GPG 签名（Central 强制要求） -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>${maven.gpg.version}</version>
+                        <executions>
+                            <execution>
+                                <id>sign-all-artifacts</id>
+                                <phase>verify</phase>
+                                <goals><goal>sign</goal></goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <keyname>linlannet</keyname>
+                            <gpgArguments>
+                                <arg>--pinentry-mode</arg>
+                                <arg>loopback</arg>
+                            </gpgArguments>
+                        </configuration>
+                    </plugin>
+                    <!-- 发布到 Maven Central (https://central.sonatype.org/) -->
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>${maven.sonatype.version}</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>true</autoPublish>
+                            <centralSnapshotsUrl>https://central.sonatype.com/repository/maven-snapshots/</centralSnapshotsUrl>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

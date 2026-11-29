@@ -51,9 +51,16 @@
             </extension>
         </extensions>
         <plugins>
-            <!-- archetype 仅本地使用（生成插件工程骨架），不参与 Maven Central 发布。
-                 注意：central-publishing-maven-plugin 不识别 maven.deploy.skip，
-                 必须用其自身的 skipPublishing 配置才能排除模块。 -->
+            <!-- archetype 仅本地使用（生成插件工程骨架），不参与任何发布通道。
+                 - GitHub Packages（默认的 maven-deploy-plugin）认 maven.deploy.skip
+                 - Maven Central（central-publishing-maven-plugin）认 skipPublishing -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-deploy-plugin</artifactId>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.sonatype.central</groupId>
                 <artifactId>central-publishing-maven-plugin</artifactId>
