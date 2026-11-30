@@ -288,3 +288,8 @@
 - [ ] Notion / Linear Provider（MCP 账号 + OAuth）；状态：待接入
 - [ ] MCP 账号注册表；状态：未在本版实现（契约预留）
 - [x] 同步 `spec.md` §8.21、`design.md` §3.13.8、`error-codes.md` §3.22、`smoke.md`、release notes 与 CHANGELOG；验收：文档与实际代码一致
+
+### 11.21 跨仓协同（桌面运行时）
+- [x] 明确 `dsh-desktop` 0.2.3 的 Managed 默认仍拉起内嵌 Java JAR（连接器 / EMIS / Bot / 数字人由本仓实现），避免默认切换 `dsh-rust` sidecar 导致功能降级；验收：desktop README / tasks 记录该策略
+- [x] 与 `dsh-rust` 0.2.3 sidecar 契约并存：桌面可用 `DSH_AGENT_RUNTIME=rust` / `DSH_RUST_BIN` 显式切换，Java 不可用时自动回退 Rust；验收：`dsh-rust` README §5.2、`dsh-desktop` README「智能体运行时选择」一致
+- [x] 发布包同时内置 `dsh-java-app.jar`、JRE 17 与 `dsh-runtime`；验收：`dsh-desktop` `agent:prepare` 与 CI 构建步骤覆盖

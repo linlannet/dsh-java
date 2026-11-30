@@ -39,6 +39,12 @@ v0.2.3 以**移动端接入**为主线，包含三块内容：
 - `AGENTS.md`：AI 编码助手的构建/测试命令、模块布局、代码约定与禁止事项；
 - `docs/md/ai-discoverability.md`：dsh-java 系列五仓库（dsh-java / plugins / desktop / mobile / release）的 About 描述与 topics 配置清单。
 
+### 2.5 跨仓协同（桌面运行时）
+
+- `dsh-desktop` 0.2.3 的 Managed 模式**默认仍拉起内嵌 Java JAR**：连接器、EMIS、Bot、数字人等能力由本仓实现，避免默认切换到 `dsh-rust` sidecar 造成功能降级。
+- `dsh-rust` 0.2.3 的 sidecar 契约（`--bind/--api-key/--data-dir`、stdout ready 行、SIGTERM 优雅退出）与桌面既有 HTTP/SSE 兼容面并存；桌面通过 `DSH_AGENT_RUNTIME=rust` 或 `DSH_RUST_BIN` 显式切换，Java 运行时 / JAR 缺失时自动回退 Rust。
+- 桌面发布包同时内置 `dsh-java-app.jar`、JRE 17 与 `dsh-runtime`；选择与回退策略已同步到三仓 README / tasks。
+
 ## 3. 任务映射（spec §5 → 实现）
 
 | spec 能力 | 实现落位 | 状态 |
