@@ -68,11 +68,12 @@
 
   **alpha.3 无表变更增量（2026-12-02）**
   - Document：模型可见工具名迁移为 `document_render`/`document_convert`/`document_recalculate`，保留 `office` 技能与 Java 包/类名；不双注册旧别名，历史 `office_*` 事件仍可读取且回放不重新执行工具
+  - `apply_patch`：新增多文件补丁工具（`*** Add File` / `*** Update File`（含 `*** Move to`）/ `*** Delete File`、`@@` 锚点、`*** End of File`）；预检失败整体不写盘，提交按序停止且不自动回滚；`harness.tools.fs.edit`/`apply-patch` 支持 `applyPatch = 显式值 ?: edit`，`edit=false` 的 minimal 组合不暴露 `fs_edit`/`apply_patch`
   - LLM 参数与重试：新增 `INVALID_TOOL_ARGUMENTS` 并纳入默认 normal 重试；DeepSeek/Anthropic 拒绝非法 JSON 和非 object arguments，合法 object 的字段错误仍为 `INVALID_ARGS`；失败尝试的工具 chunk 被隔离，自定义重试码保持不变
   - Session 恢复：复用既有事件实现 inbox claim 幂等归还、中断恢复和 fork 隔离；`step/start` 与 claimed 消息同批写入，关键路径增加持久化屏障，普通 assistant chunk 仍异步写入
   - 进程内 Subagent：支持实时 HostSettings 默认模型、显式 `provider`/`model` 路由和 `reasoning_effort`；显式路由校验唯一 enabled 设置并重建完整凭据，错误路由在启动前返回 `INVALID_ARGS`
   - MCP：固定独立 server 列表的顺序、同名替换、部分失败和关闭回收；修复 client 工厂异常中断后续 server，以及工具注册中途失败时的工具/连接泄漏
-  - 边界：未新增 Maven 模块、第三方依赖或数据库表；`apply_patch`、派生/冷归档表、损坏恢复与锁库、headless preset、模型切换压力检查、根工具注册表和 `mcpStartupTimeoutMs` 仍为后续专项
+  - 边界：未新增 Maven 模块、第三方依赖或数据库表；派生/冷归档表、损坏恢复与锁库、headless preset、模型切换压力检查、根工具注册表和 `mcpStartupTimeoutMs` 仍为后续专项
 - **破坏性变更**：
   - 未声明 `@RouteAuth` 的路由默认要求认证（可用 `harness.webserver.auth-default=anonymous` 回滚）
   - Shell/FS 参数错误统一为 `INVALID_ARGS`

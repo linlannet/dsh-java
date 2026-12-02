@@ -717,7 +717,7 @@ P0 已落地：通用账号契约、评估目录、三个服务端取号 Provide
 
 1. **Document 工具改名（已实施）**：模型可见名称由 `office_render` / `office_convert` / `office_recalculate` 改为 `document_render` / `document_convert` / `document_recalculate`；参数、结果、OfficeKit 端口、错误码和 `office` 技能激活语义不变。Java 包名与 `Office*` 类名保持不变，不双注册旧工具别名。仓库不存在生产 `tool-office` 配置行，因此未新增无实际消费者的 `tool-document` 键。
    - 历史 Session 中的 `office_*` 调用与结果仍可由事件存储和 `SessionLog.deriveMessages()` 原样读取；回放只重建消息，不重新 dispatch 工具。
-2. **`apply_patch` 默认值（延期）**：Java 当前未提供完整 `apply_patch` 文件修改能力，本轮不新增空壳工具或配置键。后续独立实施时须满足 `applyPatch = 显式值 ?: edit`，且 `edit=false` 的 minimal 组合不得暴露工具。
+2. **`apply_patch`（已实施）**：新增 `apply_patch` 多文件补丁工具，支持 `*** Add File` / `*** Update File`（含 `*** Move to`）/ `*** Delete File`、`@@` 锚点与 `*** End of File`；预检阶段校验全部片段与目标状态，任一失败则整体拒绝且不写盘；提交阶段按补丁顺序执行，首个失败即停止且不自动回滚。开关满足 `applyPatch = 显式值 ?: edit`，`edit=false` 且未显式开启 `applyPatch` 的 minimal 组合不暴露 `fs_edit` 与 `apply_patch`；写入与删除仍受工作区与 `.git` 边界约束。
 3. **非法工具参数（已实施）**：DeepSeek/Anthropic 在完整工具块结束时校验 arguments；非法 JSON、数组、`null` 和标量均以 `INVALID_TOOL_ARGUMENTS` 形成 LLM 参数错误，不再归为 `MALFORMED_RESPONSE`，也不进入 `ToolCallExecutor`。多个非法调用保留首个错误，Provider 原生错误、`MaxTokens`、SSE `MALFORMED_RESPONSE` 与 `CONTENT_REFUSED` 的既有优先级不变。
    - 合法 JSON object 缺字段或不符合具体工具约束时仍返回 `ToolArgsError/INVALID_ARGS`，不触发 LLM 参数重试。
    - 默认 normal 重试策略包含 `INVALID_TOOL_ARGUMENTS`，显式 `retryableCodes` 保持原列表；失败尝试的工具 chunk 不泄漏，重试不重复已发布正文。
@@ -797,12 +797,12 @@ Acceptance criteria：[多 server 含部分失败] → [顺序调用且其余 se
 | 25 | 系统提示与上下文章节 | §8.20 | 章节累计与来源通知合并 |
 | 26 | 连接器插件与账号套件 | §8.21 | 账号契约/状态机/加密缓存、feishu/wecom/dingtalk Provider、插件注册桥 |
 | 27 | Session 存储与生命周期 | §9.1 | 事件行存储已满足；派生视图、冷归档、恢复与锁库保护待评审 |
-| 28 | Document 工具与参数错误 | §9.2 | `document_*`、历史事件兼容与 `INVALID_TOOL_ARGUMENTS` 已实施；`apply_patch` 延期 |
+| 28 | Document 工具与参数错误 | §9.2 | `document_*`、历史事件兼容、`INVALID_TOOL_ARGUMENTS` 与 `apply_patch` 已实施 |
 | 29 | 恢复可靠性 | §9.3 | inbox claim、fork 与持久化屏障已实施；模型切换压力检查、headless preset 延期 |
 | 30 | Subagent 模型配置 | §9.4 | 进程内实时默认模型、显式路由与 effort 已实施；进程外覆盖不纳入 |
 | 31 | SDK / MCP 增量 | §9.5 | 独立 server 列表与生命周期已固化；`mcpStartupTimeoutMs` 延期 |
 | 32 | 根注册表与 time-context | §9.6 | 专项评估，不做机械移植 |
 
-> **参考源对齐基线**：迭代二实现对应 `dsh-v0.2.3-alpha.2`；§8.1–§8.12 覆盖至 `v0.2.2-rc.2`，§8.13–§8.21 覆盖 `v0.2.2-rc.3`~`v0.2.3-alpha.2`。迭代三已同步 `dsh-v0.2.3-alpha.3`（`841f76d3c5`），§9 中标注“已实施/已固化”的项目属于本轮验收结论；存储专项、`apply_patch`、headless preset、模型切换压力检查、根注册表与 MCP 启动等待等延期项不改变其未完成状态。
+> **参考源对齐基线**：迭代二实现对应 `dsh-v0.2.3-alpha.2`；§8.1–§8.12 覆盖至 `v0.2.2-rc.2`，§8.13–§8.21 覆盖 `v0.2.2-rc.3`~`v0.2.3-alpha.2`。迭代三已同步 `dsh-v0.2.3-alpha.3`（`841f76d3c5`），§9 中标注“已实施/已固化”的项目属于本轮验收结论；存储专项、headless preset、模型切换压力检查、根注册表与 MCP 启动等待等延期项不改变其未完成状态。
 >
 > **与 v0.2.2 修订记录的关系**：v0.2.2 修订期曾下线移动设备配对（原 `DevicePairRequest`/`DevicePairResult` 命名、`InMemoryDeviceRepository`、无开关控制）；v0.2.3 重构回归后 DTO 统一 `*DTO` 后缀、聚合建模（`DeviceCredentialAggregate`）、新增移动访问开关与单元测试。

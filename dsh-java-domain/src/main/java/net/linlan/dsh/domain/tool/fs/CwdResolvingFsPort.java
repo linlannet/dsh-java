@@ -79,5 +79,10 @@ implements IFsPort {
     public byte[] readBytes(String path) {
         return this.delegate.readBytes(this.resolve(path));
     }
+
+    @Override
+    public void delete(String path) {
+        this.delegate.delete(this.resolve(path));
+    }
 }
 

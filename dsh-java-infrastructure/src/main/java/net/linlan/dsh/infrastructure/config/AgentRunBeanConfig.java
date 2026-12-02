@@ -251,6 +251,7 @@ public class AgentRunBeanConfig {
             org.springframework.beans.factory.ObjectProvider<
                     net.linlan.dsh.domain.tool.web.computer.adapter.port.IComputerUsePort> computerUseProvider,
             IGitPort gitPort,
+            net.linlan.dsh.domain.tool.fs.model.valobj.FsToolConfig fsToolConfig,
             @Value("${harness.agent.tool-timeout-ms:300000}") long toolTimeoutMs
     ) {
         ISessionEventStore sessionEventStore = sessionEventStoreProvider.getIfAvailable();
@@ -287,7 +288,8 @@ public class AgentRunBeanConfig {
                 gitPort,
                 sessionEventStore,
                 subagentModelResolver,
-                modelSettingQueryService
+                modelSettingQueryService,
+                fsToolConfig
         );
 
         return new AgentRunFactory(

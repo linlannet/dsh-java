@@ -542,7 +542,7 @@ Java 侧不复用 Node CLI，按“官方 REST/协议优先、无法替代则不
 | 根工具注册表 | 延期 | 已有轻量 `ToolRegistry`，不机械替换为 Cordis 根/作用域模型 |
 | time-context 持久化消息 | 不适用 | Java 由 `TimeContextInjector` 注入系统提示，无对应记录 |
 
-“不新增 Maven 模块、第三方依赖和数据库表”的边界继续有效。`apply_patch`、派生/冷归档表、物理损坏恢复、锁库保护、headless preset 注册表、模型切换压力检查和 `mcpStartupTimeoutMs` 均为后续专项。
+“不新增 Maven 模块、第三方依赖和数据库表”的边界继续有效。派生/冷归档表、物理损坏恢复、锁库保护、headless preset 注册表、模型切换压力检查和 `mcpStartupTimeoutMs` 均为后续专项。
 
 ## 4.2 Session 存储增量（延期）
 
@@ -566,6 +566,14 @@ Java 侧不复用 Node CLI，按“官方 REST/协议优先、无法替代则不
 2. 合法 object 继续进入工具体系，缺字段等仍由 `ToolArgsError/INVALID_ARGS` 处理。Provider 原生错误、`MaxTokens`、SSE `MALFORMED_RESPONSE` 和 `CONTENT_REFUSED` 的分类与优先级不变。
 3. `DEFAULT_RETRYABLE_CODES` 加入 `INVALID_TOOL_ARGUMENTS`；自定义 `retryableCodes` 不合并、不改写。
 4. `InMemoryLlmRuntimePort` 从单次尝试的首个工具块开始暂存后续 chunk：成功终态按序释放；可重试失败丢弃该失败尝试并重试；非重试失败按序释放。正文已发布时不得为重试再次发布相同正文，纯文本仍实时流式输出。
+
+### 4.3.3 apply_patch 多文件补丁
+
+1. `ApplyPatchTool` 注册名 `apply_patch`，参数仅 `input`（补丁文本）。解析器 `PatchParser` 按 Codex 风格处理 `*** Begin Patch`/`*** End Patch`、`*** Add File`、`*** Update File`（可带 `*** Move to`）、`*** Delete File`、`@@` 锚点与 `*** End of File`；语法错误返回 `PATCH_SYNTAX`。
+2. `PatchText` 仅做纯文本应用，匹配顺序为精确 → 忽略行尾空白 → 忽略首尾空白 → 标点归一化；失败不返回部分结果。Java 侧 `IFsPort.read` 已按行读取，CRLF 在进入匹配前归一为 LF。
+3. 预检阶段按补丁顺序模拟全部操作（新增/更新/删除/移动），检查文件存在性、文本性、目标冲突与片段匹配；任一拒绝则整体返回 `Patch rejected before any change`，不产生任何写入。
+4. 预检通过后按顺序提交：新增/更新/移动写入预检结果文本，删除调用新增的 `IFsPort.delete`；首个失败即停止，后续操作标记未执行，不自动回滚（与上游语义一致）。写入与删除沿用 `WorkspaceWritePolicy` 的工作区与 `.git` 边界，拒绝时返回 `PATCH_PATH_DENIED`。
+5. 开关：`harness.tools.fs.edit`、`harness.tools.fs.apply-patch` 经 `FsToolProperties` 绑定，`FsToolConfig.resolve` 实现 `applyPatch = 显式值 ?: edit`。`edit=false` 且未显式开启 applyPatch 时不注册 `fs_edit` 与 `apply_patch`；显式 `apply-patch=true` 可在 `edit=false` 时单独暴露补丁工具。
 
 ## 4.4 恢复、Subagent 模型与 MCP
 
@@ -593,4 +601,4 @@ Java 侧不复用 Node CLI，按“官方 REST/协议优先、无法替代则不
 - Subagent：默认继承、显式覆盖、仅 effort、运行时切换、错误路由不启动 provider、默认路由不进入提示。
 - MCP：多 server 顺序、工厂/连接部分失败、同名替换、注册回滚、工具 disposer 和应用关闭回收。
 - Session 级验收：真实 JSONL 事件存储读取旧 `office_*`，新会话仅暴露 `document_*`；中断 claim 恢复后输入仅一次；HostSettings 切换后的连续委派使用新模型。
-- 延期项不执行虚假验收：存储专项、`apply_patch`、headless preset、模型切换压力检查、根注册表和 MCP 启动等待仍待各自实施。
+- 延期项不执行虚假验收：存储专项、headless preset、模型切换压力检查、根注册表和 MCP 启动等待仍待各自实施。

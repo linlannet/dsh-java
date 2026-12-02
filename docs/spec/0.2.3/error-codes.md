@@ -130,6 +130,13 @@
 | `EMPTY_FILE` | 文件为空 |
 | `NO_OP_EDIT` | old_string 与 new_string 相同 |
 | `STRING_NOT_FOUND` | 待替换字符串不存在 |
+| `PATCH_SYNTAX` | `apply_patch` 补丁语法错误（缺少 Begin/End、非法行前缀、空片段） |
+| `PATCH_HUNK_MISMATCH` | 补丁片段在目标文件中无法匹配 |
+| `PATCH_NOT_FOUND` | 更新/删除/移动的源文件不存在 |
+| `PATCH_TARGET_EXISTS` | 新增或移动的目标文件已存在 |
+| `PATCH_NOT_TEXT` | 目标文件包含 NUL 字节，不是文本文件 |
+| `PATCH_SAME_TARGET` | 移动目标与源路径相同 |
+| `PATCH_PATH_DENIED` | 写入/删除被工作区或 `.git` 边界拒绝 |
 
 ### 3.13 Shell
 

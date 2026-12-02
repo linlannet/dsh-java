@@ -108,6 +108,48 @@ class AgentToolCatalogTest {
         assertTrue(error.getMessage().contains("CUA program tool is unavailable"));
     }
 
+    @Test
+    void exposesEditAndApplyPatchByDefault() {
+        var registry = catalogWithFsTools(null).createRegistry(
+                new AgentToolCatalog.AgentToolContext("agent", "session", null, null, null),
+                new InMemoryToolRegistry());
+
+        assertTrue(registry.lookup("fs_edit").isPresent());
+        assertTrue(registry.lookup("apply_patch").isPresent());
+    }
+
+    @Test
+    void minimalPresetHidesEditTools() {
+        var registry = catalogWithFsTools(
+                net.linlan.dsh.domain.tool.fs.model.valobj.FsToolConfig.resolve(false, null))
+                .createRegistry(
+                        new AgentToolCatalog.AgentToolContext("agent", "session", null, null, null),
+                        new InMemoryToolRegistry());
+
+        assertFalse(registry.lookup("fs_edit").isPresent());
+        assertFalse(registry.lookup("apply_patch").isPresent());
+    }
+
+    @Test
+    void applyPatchCanBeEnabledWithoutEdit() {
+        var registry = catalogWithFsTools(
+                net.linlan.dsh.domain.tool.fs.model.valobj.FsToolConfig.resolve(false, true))
+                .createRegistry(
+                        new AgentToolCatalog.AgentToolContext("agent", "session", null, null, null),
+                        new InMemoryToolRegistry());
+
+        assertFalse(registry.lookup("fs_edit").isPresent());
+        assertTrue(registry.lookup("apply_patch").isPresent());
+    }
+
+    private AgentToolCatalog catalogWithFsTools(
+            net.linlan.dsh.domain.tool.fs.model.valobj.FsToolConfig fsToolConfig) {
+        return new AgentToolCatalog(
+                null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, fsToolConfig);
+    }
+
     private AgentToolCatalog catalogWithCua() {
         return new AgentToolCatalog(
                 null, null, null, null, null, null, null, null, null,

@@ -90,3 +90,10 @@ dsh:
     wechat:
       appid: ${DSH_MINIAPP_WECHAT_APPID:}
       secret: ${DSH_MINIAPP_WECHAT_SECRET:}
+
+# 文件工具开关（对齐上游 tool-fs）：apply-patch 未显式配置时继承 edit。
+# edit=false 且未显式开启 apply-patch 时，fs_edit 与 apply_patch 均不暴露给模型。
+harness:
+  tools:
+    fs:
+      edit: ${HARNESS_FS_EDIT:true}

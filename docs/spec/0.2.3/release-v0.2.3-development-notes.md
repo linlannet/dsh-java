@@ -124,17 +124,19 @@ v0.2.3 以**移动端接入**为主线，包含三块内容：
 | --- | --- |
 | Session 行式存储 | 已满足每事件一行；派生视图、冷归档/压缩、损坏恢复与锁库保护延期 |
 | Document 工具 | 新会话仅暴露 `document_render`/`document_convert`/`document_recalculate`；历史 `office_*` 事件可读且不重新 dispatch，无双注册别名 |
+| apply_patch | 新增多文件补丁工具：Add/Update/Move/Delete、`@@` 锚点与 `*** End of File`；预检失败整体不写盘，提交按序停止不回滚；`applyPatch` 未配置时继承 `edit`，`edit=false` 的 minimal 组合不暴露工具 |
 | 工具参数与安全重试 | `INVALID_TOOL_ARGUMENTS` 已正式接入 DeepSeek/Anthropic 和默认 normal 重试；合法 object 的字段错误仍为 `INVALID_ARGS`，失败尝试 chunk 不泄漏 |
 | Inbox 恢复 | 已实现 claim 幂等归还、live suffix 中断恢复、fork 隔离和关键路径持久化屏障；不新增事件类型或表 |
 | Subagent 模型配置 | 进程内支持实时默认模型、显式 provider/model 与 reasoning effort；显式路由重建完整 options，进程外 provider 不扩展 |
 | MCP | 保留独立 `List<McpServer>` 配置行，补齐顺序、同名替换、部分失败回滚和关闭回收；`mcpStartupTimeoutMs` 延期 |
 | 根注册表 / time-context / workspace-changes | 分别为专项设计、无对应持久化记录、无对应组件，不做机械移植 |
 
-**明确延期**：完整 `apply_patch`、派生/冷归档表、SQLite 物理损坏恢复与锁库、headless preset registry、模型切换压力检查、根工具注册表、`mcpStartupTimeoutMs`、进程外 Subagent 模型覆盖。侧会话、云 ASR/TTS 与实验 IM 仍需独立提案。
+**明确延期**：派生/冷归档表、SQLite 物理损坏恢复与锁库、headless preset registry、模型切换压力检查、根工具注册表、`mcpStartupTimeoutMs`、进程外 Subagent 模型覆盖。侧会话、云 ASR/TTS 与实验 IM 仍需独立提案。
 
 **验证记录**：
 - Document 聚焦测试 23 个、参数/重试测试 47 个、恢复测试 20 个、Subagent 测试 25 个，均通过。
+- `apply_patch` 聚焦测试 23 个通过：补丁解析、Add/Update/Move/Delete、片段匹配容错、语法错误、预检失败不写盘、开关继承与工作区/`.git` 边界拒绝。
 - MCP 生命周期与配置测试 11 个通过，覆盖工厂/连接部分失败、同名替换、注册回滚、disposer 与 `ContextClosedEvent`。
 - Session 级验收 32 个测试通过：真实 JSONL 旧 `office_*` 事件回放、新会话 `document_*` 暴露、claim 中断后单次恢复、持久化屏障，以及 HostSettings 切换后的连续 Subagent 默认模型解析。
-- 全量 `mvn test` 通过：12 个 reactor 模块全部 SUCCESS，合计 2215 个测试，0 failure / 0 error / 3 skipped。首轮仅既有 `HttpMcpResourcePortTest.sseListsResources` 因 SSE 测试流关闭竞态报错，该测试类 isolated 9 个测试及第二轮全量均通过，未修改无关 SSE 实现。
+- 全量 `mvn test` 通过：12 个 reactor 模块全部 SUCCESS，合计 2223 个测试，0 failure / 0 error / 3 skipped。首轮仅既有 `HttpMcpResourcePortTest.sseListsResources` 因 SSE 测试流关闭竞态报错，该测试类 isolated 9 个测试及第二轮全量均通过，未修改无关 SSE 实现。
 - 本轮未新增 Maven 模块、第三方依赖或数据库表。

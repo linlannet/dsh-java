@@ -35,6 +35,17 @@ public interface IFsPort {
     byte[] readBytes(String path);
 
     /**
+     * 删除文件（不存在时视为成功）。
+     *
+     * <p>默认实现拒绝删除，具体适配器需覆盖并遵守其写入边界策略。</p>
+     *
+     * @param path 文件路径
+     */
+    default void delete(String path) {
+        throw new UnsupportedOperationException("delete is not supported by this filesystem");
+    }
+
+    /**
      * DirEntry 定义当前模块中的record契约与职责。
      */
     record DirEntry(String name, String type, long size) {}

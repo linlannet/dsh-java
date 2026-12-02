@@ -22,6 +22,7 @@ import net.linlan.dsh.domain.storage.deliverable.adapter.port.IGitPort;
 import net.linlan.dsh.domain.todo.service.TodoWriteService;
 import net.linlan.dsh.domain.todo.service.TodoWriteTool;
 import net.linlan.dsh.domain.tool.adapter.ToolRegistry;
+import net.linlan.dsh.domain.tool.fs.ApplyPatchTool;
 import net.linlan.dsh.domain.tool.fs.FsEditTool;
 import net.linlan.dsh.domain.tool.fs.FsGrepTool;
 import net.linlan.dsh.domain.tool.fs.FsReadImageTool;
@@ -31,6 +32,7 @@ import net.linlan.dsh.domain.tool.fs.FsWriteTool;
 import net.linlan.dsh.domain.tool.fs.StrReplaceEditorTool;
 import net.linlan.dsh.domain.tool.fs.CwdResolvingFsPort;
 import net.linlan.dsh.domain.tool.fs.adapter.port.IFsPort;
+import net.linlan.dsh.domain.tool.fs.model.valobj.FsToolConfig;
 import net.linlan.dsh.domain.tool.goal.GoalTools;
 import net.linlan.dsh.domain.tool.jobs.JobKillTool;
 import net.linlan.dsh.domain.tool.jobs.JobListTool;
@@ -90,6 +92,7 @@ public final class AgentToolCatalog {
     private final ISessionEventStore sessionEventStore;
     private final SubagentModelResolver subagentModelResolver;
     private final IModelSettingQueryService modelSettingQueryService;
+    private final FsToolConfig fsToolConfig;
 
     public AgentToolCatalog(
             IShellExecutor shellExecutor,
@@ -119,6 +122,43 @@ public final class AgentToolCatalog {
             SubagentModelResolver subagentModelResolver,
             IModelSettingQueryService modelSettingQueryService
     ) {
+        this(shellExecutor, fsPort, unrestrictedShellExecutor, unrestrictedFsPort, webPort,
+                planModeService, todoWriteService, subagentRegistry, skillService, jobRegistryService,
+                goalQueryService, goalCommandService, scheduleService, lspService,
+                conversationQueryService, terminalPort, pluginRepository, pluginRuntimeService,
+                officeConverter, officeKitConfig, webToolConfig, computerUsePort, gitPort,
+                sessionEventStore, subagentModelResolver, modelSettingQueryService, null);
+    }
+
+    public AgentToolCatalog(
+            IShellExecutor shellExecutor,
+            IFsPort fsPort,
+            IShellExecutor unrestrictedShellExecutor,
+            IFsPort unrestrictedFsPort,
+            IWebPort webPort,
+            PlanModeService planModeService,
+            TodoWriteService todoWriteService,
+            SubagentRegistry subagentRegistry,
+            ISkillService skillService,
+            IJobRegistryService jobRegistryService,
+            IGoalQueryService goalQueryService,
+            IGoalCommandService goalCommandService,
+            IScheduleService scheduleService,
+            ILspService lspService,
+            IConversationQueryService conversationQueryService,
+            net.linlan.dsh.domain.terminal.adapter.port.ITerminalPort terminalPort,
+            IHarnessPluginRepository pluginRepository,
+            IPluginRuntimeService pluginRuntimeService,
+            IOfficeConverterPort officeConverter,
+            OfficeKitConfig officeKitConfig,
+            WebToolConfig webToolConfig,
+            IComputerUsePort computerUsePort,
+            IGitPort gitPort,
+            ISessionEventStore sessionEventStore,
+            SubagentModelResolver subagentModelResolver,
+            IModelSettingQueryService modelSettingQueryService,
+            FsToolConfig fsToolConfig
+    ) {
         this.shellExecutor = shellExecutor;
         this.fsPort = fsPort;
         this.unrestrictedShellExecutor = unrestrictedShellExecutor;
@@ -145,6 +185,7 @@ public final class AgentToolCatalog {
         this.sessionEventStore = sessionEventStore;
         this.subagentModelResolver = subagentModelResolver;
         this.modelSettingQueryService = modelSettingQueryService;
+        this.fsToolConfig = fsToolConfig == null ? FsToolConfig.defaults() : fsToolConfig;
     }
 
     public ToolRegistry createRegistry(AgentToolContext context, ToolRegistry sharedRegistry) {
@@ -173,7 +214,12 @@ public final class AgentToolCatalog {
         localRegistry.register(new StrReplaceEditorTool(agentFsPort, cwdSupplier));
         localRegistry.register(new FsGrepTool(agentFsPort));
         localRegistry.register(new FsReadImageTool(agentFsPort));
-        localRegistry.register(new FsEditTool(agentFsPort, cwdSupplier));
+        if (fsToolConfig.edit()) {
+            localRegistry.register(new FsEditTool(agentFsPort, cwdSupplier));
+        }
+        if (fsToolConfig.applyPatch()) {
+            localRegistry.register(new ApplyPatchTool(agentFsPort, cwdSupplier));
+        }
         localRegistry.register(new PluginStatusTool(pluginRepository, pluginRuntimeService));
         if (gitPort != null) {
             localRegistry.register(new EnterWorktreeTool(gitPort, sessionEventStore, context.sessionId(), cwdRef));

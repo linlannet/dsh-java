@@ -58,6 +58,15 @@ implements IFsPort {
         return this.sandboxedPort.readBytes(path);
     }
 
+    @Override
+    public void delete(String path) {
+        if (this.isFullOpen()) {
+            this.unrestrictedPort.delete(path);
+            return;
+        }
+        this.sandboxedPort.delete(path);
+    }
+
     private boolean isFullOpen() {
         AgentOptions options = this.optionsSupplier.get();
         return options != null && options.approvalMode() == ApprovalModeVO.FULL_OPEN;

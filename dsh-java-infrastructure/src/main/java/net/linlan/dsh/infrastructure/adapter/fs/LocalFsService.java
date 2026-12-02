@@ -216,6 +216,29 @@ public class LocalFsService implements IFsPort {
         return new WorkspaceWritePolicy(allowedRoots).check(resolve(path));
     }
 
+    @Override
+    public void delete(String path) {
+        delete(resolveForWrite(path));
+    }
+
+    /**
+     * 删除文件（带额外可写根）。
+     *
+     * @param path         文件路径
+     * @param allowedRoots 可写根列表
+     */
+    public void delete(String path, List<Path> allowedRoots) {
+        delete(resolveForWrite(path, allowedRoots));
+    }
+
+    private void delete(Path resolved) {
+        try {
+            Files.deleteIfExists(resolved);
+        } catch (IOException e) {
+            throw new RuntimeException("Delete error: " + e.getMessage(), e);
+        }
+    }
+
     /**
      * 写入文件（带额外可写根）。
      * <p>流程：解析并校验路径 → 创建父目录 → 写入内容。</p>

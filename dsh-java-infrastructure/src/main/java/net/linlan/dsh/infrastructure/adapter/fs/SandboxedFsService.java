@@ -176,4 +176,26 @@ public class SandboxedFsService implements IFsPort {
     public byte[] readBytes(String path) {
         return delegate.readBytes(path);
     }
+
+    @Override
+    public void delete(String path) {
+        SandboxExecutionPolicy policy = policy();
+        switch (policy.mode()) {
+            case READ_ONLY -> throw new SecurityException(
+                    "[sandbox: file delete denied under read-only mode] " + path);
+            case WORKSPACE_WRITE -> delegate.delete(path, policy.workspaceRoots());
+            case DANGER_FULL_ACCESS -> deleteUnrestricted(path);
+        }
+    }
+
+    /** danger-full-access 模式下的不受限删除。 */
+    private void deleteUnrestricted(String path) {
+        Path p = Paths.get(path);
+        Path resolved = p.isAbsolute() ? p.normalize() : baseDir.resolve(p).normalize();
+        try {
+            Files.deleteIfExists(resolved);
+        } catch (IOException e) {
+            throw new RuntimeException("Delete error: " + e.getMessage(), e);
+        }
+    }
 }

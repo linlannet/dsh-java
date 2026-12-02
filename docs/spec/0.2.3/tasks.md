@@ -13,7 +13,7 @@
 > 4. **DTO 命名规范**：对外 DTO 统一 `*DTO` 后缀。
 >
 > **任务统计**：迭代一为 **9 个任务组**、**24 个子任务节**、约 **55 条可勾选条目**；迭代二（第十一节）新增 **12 个任务组**、**46 条验收条目（均已完成）**。
-> 迭代三（第十二节）为 alpha.3 落地清单：本轮适用的无表变更已实施并验收；`apply_patch`、存储专项、headless preset、模型切换压力检查、根注册表与 MCP 启动等待等未勾选项仍为后续专项。
+> 迭代三（第十二节）为 alpha.3 落地清单：本轮适用的无表变更已实施并验收；存储专项、headless preset、模型切换压力检查、根注册表与 MCP 启动等待等未勾选项仍为后续专项。
 >
 > **完成状态图例**：`[x]` 已完成 ｜ `[ ]` 待办/后续优化
 
@@ -315,7 +315,7 @@
 
 ### 12.3 工具命名、FS 开关与参数错误
 - [x] 三个 `office_*` 模型可见工具名迁移为 `document_*`，同步技能提示与真实引用；保留 Java 包名、`Office*` 类名和 `office` 技能，无双注册旧别名；历史 JSONL Session 事件可读取且不重新 dispatch。仓库无生产 `tool-office` 配置行，未新增虚假 `tool-document` 键
-- [ ] 完整 `apply_patch` 文件修改能力及 `applyPatch = 显式值 ?: edit` 开关组合；本轮明确延期，不新增空壳工具/配置
+- [x] 完整 `apply_patch` 文件修改能力及 `applyPatch = 显式值 ?: edit` 开关组合；支持 Add/Update/Move/Delete、`@@` 锚点与 `*** End of File`，预检失败整体不写盘、提交按序停止不回滚；`edit=false` 且未显式开启 applyPatch 时不暴露 `fs_edit`/`apply_patch`（`ApplyPatchTool`、`PatchParser`、`PatchText`、`FsToolConfig`）
 - [x] DeepSeek/Anthropic 非法 JSON/非对象工具参数改报 `INVALID_TOOL_ARGUMENTS`；默认 normal 重试包含该码，自定义 `retryableCodes` 不变；合法 object 的工具字段错误仍为 `INVALID_ARGS`
 - [x] 运行时从首个工具块起缓冲失败尝试，成功按序释放、可重试失败丢弃、非重试失败保留终态；避免 chunk 泄漏和重复正文
 - [x] 同步 error-codes/CHANGELOG，覆盖适配器、重试与工具错误边界测试
