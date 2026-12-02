@@ -7,7 +7,10 @@ import net.linlan.dsh.domain.llm.model.valobj.TokenUsage;
 import net.linlan.dsh.domain.model.entity.Message;
 import net.linlan.dsh.domain.model.entity.MessageSource;
 import net.linlan.dsh.domain.model.valobj.TextBlock;
+import net.linlan.dsh.domain.model.valobj.ToolCallBlock;
+import net.linlan.dsh.domain.model.valobj.ToolResultBlock;
 import net.linlan.dsh.domain.session.event.model.entity.SessionHeader;
+import net.linlan.dsh.domain.session.event.model.entity.SessionLog;
 import net.linlan.dsh.domain.session.event.service.SessionEventFactory;
 import java.time.Instant;
 import java.nio.file.Files;
@@ -104,5 +107,43 @@ class JsonlSessionEventStoreTest {
 
         var source = (MessageSource.AgentMessageSource) event.data().message().source();
         assertEquals("parent-session", source.from());
+    }
+
+    @Test
+    void shouldReadLegacyOfficeToolCallsWithoutRedispatch() {
+        JsonlSessionEventStore store = new JsonlSessionEventStore(tempDir.toString());
+        store.saveHeader(SessionHeader.create("legacy-office", Instant.EPOCH, null, null));
+        store.append("legacy-office", SessionEventFactory.assistantMessage(
+                1,
+                1,
+                Message.createAssistant(
+                        java.util.List.of(new ToolCallBlock(
+                                "call-1", "office_render", "{\"path\":\"report.docx\"}")),
+                        new MessageSource.ModelMessageSource("provider", "model")
+                ),
+                null
+        ));
+        store.append("legacy-office", SessionEventFactory.toolResult(
+                1,
+                1,
+                Message.createToolResult(
+                        "call-1", java.util.List.of(new TextBlock("rendered out/report.pdf")), false),
+                null,
+                java.util.Map.of()
+        ));
+
+        var events = store.readAll("legacy-office");
+        SessionLog restored = new SessionLog(
+                "legacy-office", store.getHeader("legacy-office").orElseThrow());
+        restored.restore(events);
+        var messages = restored.deriveMessages();
+
+        assertEquals(2, messages.size());
+        ToolCallBlock call = (ToolCallBlock) messages.get(0).content().get(0);
+        assertEquals("office_render", call.name());
+        assertEquals("{\"path\":\"report.docx\"}", call.arguments());
+        ToolResultBlock result = (ToolResultBlock) messages.get(1).content().get(0);
+        assertEquals("call-1", result.toolCallId());
+        assertEquals("rendered out/report.pdf", ((TextBlock) result.content().get(0)).text());
     }
 }

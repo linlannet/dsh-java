@@ -25,6 +25,7 @@ import net.linlan.dsh.domain.agent.service.ScopedSystemPromptAssembler;
 import net.linlan.dsh.domain.agent.service.subagent.SubagentModelResolver;
 import net.linlan.dsh.domain.agent.service.subagent.SubagentRegistry;
 import net.linlan.dsh.domain.agent.service.subagent.SpawnInProcessProvider;
+import net.linlan.dsh.domain.runtime.setting.IModelSettingQueryService;
 import net.linlan.dsh.domain.runtime.setting.service.AgentModelSettingResolver;
 import net.linlan.dsh.domain.goal.IGoalCommandService;
 import net.linlan.dsh.domain.goal.IGoalQueryService;
@@ -84,6 +85,11 @@ public class AgentRunBeanConfig {
     @Bean
     public SubagentRegistry subagentRegistry() {
         return new SubagentRegistry();
+    }
+
+    @Bean
+    public SubagentModelResolver subagentModelResolver(AgentModelSettingResolver modelSettingResolver) {
+        return () -> modelSettingResolver.resolve(null, 4096);
     }
 
     @Bean
@@ -180,12 +186,11 @@ public class AgentRunBeanConfig {
     public Object agentRunFactorySubagentInit(
             SubagentRegistry subagentRegistry,
             AgentRunLifecycle agentRunFactory,
-            AgentModelSettingResolver modelSettingResolver,
+            SubagentModelResolver subagentModelResolver,
             ObjectProvider<ClaudeCodeSubagentProvider> claudeProvider,
             ObjectProvider<CodexSubagentProvider> codexProvider,
             ObjectProvider<AcpSubagentProvider> acpProvider
     ) {
-        SubagentModelResolver subagentModelResolver = () -> modelSettingResolver.resolve(null, 4096);
         var spawn = new SpawnInProcessProvider(
                 "spawn-in-process",
                 subagentRegistry,
@@ -219,6 +224,8 @@ public class AgentRunBeanConfig {
             IPermissionMatrixPort permissionMatrixPort,
             RuntimeApprovalGateway runtimeApprovalBroker,
             SubagentRegistry subagentRegistry,
+            SubagentModelResolver subagentModelResolver,
+            IModelSettingQueryService modelSettingQueryService,
             IShellExecutor shellExecutor,
             IFsPort fsService,
             @Value("${harness.agent.default-cwd:#{systemProperties['user.dir']}}") String defaultCwd,
@@ -278,7 +285,9 @@ public class AgentRunBeanConfig {
                 webToolConfig,
                 computerUseProvider.getIfAvailable(),
                 gitPort,
-                sessionEventStore
+                sessionEventStore,
+                subagentModelResolver,
+                modelSettingQueryService
         );
 
         return new AgentRunFactory(

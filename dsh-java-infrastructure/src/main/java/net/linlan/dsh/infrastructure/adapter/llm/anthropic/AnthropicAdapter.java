@@ -14,6 +14,7 @@ import net.linlan.dsh.domain.model.valobj.ReasoningBlock;
 import net.linlan.dsh.domain.model.valobj.TextBlock;
 import net.linlan.dsh.domain.model.valobj.ToolCallBlock;
 import net.linlan.dsh.domain.model.valobj.ToolResultBlock;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -286,6 +287,7 @@ public class AnthropicAdapter implements LlmAdapter {
         List<OpenBlock> openBlocks = new ArrayList<>();
         FinishReason pendingFinish = null;
         TokenUsage pendingUsage = null;
+        LlmFailure argumentsFailure = null;
         boolean receivedAny = false;
 
         String line;
@@ -350,6 +352,13 @@ public class AnthropicAdapter implements LlmAdapter {
                     int index = event.path("index").asInt(0);
                     OpenBlock block = removeBlock(openBlocks, index);
                     if (block != null) {
+                        if ("tool-call".equals(block.kind)) {
+                            LlmFailure invalid = validateToolArguments(block);
+                            if (invalid != null) {
+                                if (argumentsFailure == null) argumentsFailure = invalid;
+                                break;
+                            }
+                        }
                         publisher.submit(new StreamChunk.BlockEnd(index, block.toContentBlock()));
                     }
                 }
@@ -371,8 +380,13 @@ public class AnthropicAdapter implements LlmAdapter {
                     if (pendingUsage != null) {
                         publisher.submit(new StreamChunk.Usage(pendingUsage));
                     }
-                    publisher.submit(new StreamChunk.Finish(
-                            pendingFinish != null ? pendingFinish : new FinishReason.Stop()));
+                    FinishReason finish = pendingFinish != null ? pendingFinish : new FinishReason.Stop();
+                    if (argumentsFailure != null
+                            && !(finish instanceof FinishReason.MaxTokens)
+                            && !(finish instanceof FinishReason.Error)) {
+                        finish = new FinishReason.Error(argumentsFailure);
+                    }
+                    publisher.submit(new StreamChunk.Finish(finish));
                     return true;
                 }
                 case "error" -> {
@@ -391,6 +405,26 @@ public class AnthropicAdapter implements LlmAdapter {
         }
         throw new AnthropicAdapterException(
                 "anthropic SSE stream ended without message_stop", LlmErrorCodes.STREAM_CLOSED);
+    }
+
+    /** 完整工具参数必须是单个 JSON object；合法 object 的字段校验由工具层负责。 */
+    private LlmFailure validateToolArguments(OpenBlock block) {
+        String arguments = block.text.toString();
+        String name = block.callName != null ? block.callName : "";
+        String detail;
+        try {
+            JsonNode parsed = objectMapper.reader()
+                    .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(arguments);
+            if (parsed != null && parsed.isObject()) return null;
+            detail = "Tool arguments must be a JSON object";
+        } catch (Exception exception) {
+            detail = "Tool arguments are not valid JSON";
+        }
+        return new LlmFailure(
+                "Tool call \"" + name + "\": " + detail + "\n\nReceived arguments:\n" + arguments,
+                LlmErrorCodes.INVALID_TOOL_ARGUMENTS
+        );
     }
 
     private static OpenBlock findBlock(List<OpenBlock> blocks, int index) {

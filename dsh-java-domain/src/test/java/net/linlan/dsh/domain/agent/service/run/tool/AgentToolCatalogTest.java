@@ -26,7 +26,8 @@ class AgentToolCatalogTest {
     void exposesSkillToolWhenSkillServiceIsConfigured() {
         AgentToolCatalog catalog = new AgentToolCatalog(
                 null, null, null, null, null, null, null, null, skillService(),
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null);
 
         var registry = catalog.createRegistry(
                 new AgentToolCatalog.AgentToolContext("agent", "session", null, null, null),
@@ -41,7 +42,7 @@ class AgentToolCatalogTest {
         AgentToolCatalog catalog = new AgentToolCatalog(
                 null, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null,
-                gitPort(), null);
+                gitPort(), null, null, null);
 
         var registry = catalog.createRegistry(
                 new AgentToolCatalog.AgentToolContext("agent", "session", null, null, null),
@@ -58,18 +59,18 @@ class AgentToolCatalogTest {
                 null, null, null, null, null, null, null, null,
                 new SkillService(List.of(new OfficeSkill())),
                 null, null, null, null, null, null, null, null, null,
-                (inputPath, outputDir) -> "out/report.pdf", null, null, null, null, null);
+                (inputPath, outputDir) -> "out/report.pdf", null, null, null, null, null, null, null);
         var registry = catalog.createRegistry(
                 new AgentToolCatalog.AgentToolContext("agent", "session", null, null, null),
                 new InMemoryToolRegistry());
 
-        assertFalse(registry.lookup("office_render").isPresent());
+        assertFalse(registry.lookup("document_render").isPresent());
         assertFalse(registry.lookup("propose_action").isPresent());
         registry.lookup("skill").orElseThrow().execute(Map.of("name", "office"), null).join();
 
-        assertTrue(registry.lookup("office_render").isPresent());
-        assertTrue(registry.lookup("office_convert").isPresent());
-        assertTrue(registry.lookup("office_recalculate").isPresent());
+        assertTrue(registry.lookup("document_render").isPresent());
+        assertTrue(registry.lookup("document_convert").isPresent());
+        assertTrue(registry.lookup("document_recalculate").isPresent());
     }
 
     @Test
@@ -98,7 +99,8 @@ class AgentToolCatalogTest {
     void cuaPresetWithoutRuntimeFailsWithReadableReason() {
         AgentToolCatalog catalog = new AgentToolCatalog(
                 null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null);
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> catalog.createRegistry(contextWithPreset("cua"), new InMemoryToolRegistry()));
@@ -109,7 +111,7 @@ class AgentToolCatalogTest {
     private AgentToolCatalog catalogWithCua() {
         return new AgentToolCatalog(
                 null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, computerUsePort(), null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, computerUsePort(), null, null, null, null);
     }
 
     private AgentToolCatalog.AgentToolContext contextWithPreset(String preset) {

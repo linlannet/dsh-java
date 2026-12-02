@@ -27,14 +27,17 @@ class ToolOfficeRegistrarTest {
         registry.register(new SkillTool(skills, "/tmp",
                 skill -> registrar.register(registry, skill)));
 
-        assertFalse(registry.lookup("office_render").isPresent());
+        assertFalse(registry.lookup("document_render").isPresent());
 
         registry.lookup("skill").orElseThrow()
                 .execute(Map.of("name", "office"), null).join();
 
-        assertTrue(registry.lookup("office_render").isPresent());
-        assertTrue(registry.lookup("office_convert").isPresent());
-        assertTrue(registry.lookup("office_recalculate").isPresent());
+        assertTrue(registry.lookup("document_render").isPresent());
+        assertTrue(registry.lookup("document_convert").isPresent());
+        assertTrue(registry.lookup("document_recalculate").isPresent());
+        assertFalse(registry.lookup("office_render").isPresent());
+        assertFalse(registry.lookup("office_convert").isPresent());
+        assertFalse(registry.lookup("office_recalculate").isPresent());
 
         registry.lookup("skill").orElseThrow()
                 .execute(Map.of("name", "office"), null).join();

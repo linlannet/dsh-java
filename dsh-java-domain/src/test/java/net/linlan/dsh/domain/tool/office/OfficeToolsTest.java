@@ -21,7 +21,7 @@ class OfficeToolsTest {
     private final OfficeKitConfig config = new OfficeKitConfig(null, 0, 0, null);
 
     @Test
-    @DisplayName("office_render 返回 PDF 产物路径")
+    @DisplayName("document_render 返回 PDF 产物路径")
     void renderReturnsOutput(@TempDir Path tempDir) {
         var tool = new OfficeRenderTool(new StubConverter("out/report.pdf"), config);
         var result = tool.execute(Map.of("path", "report.docx", "output_dir", tempDir.toString()), null).join();
@@ -32,7 +32,7 @@ class OfficeToolsTest {
     }
 
     @Test
-    @DisplayName("office_render 拒绝非 Office 扩展名")
+    @DisplayName("document_render 拒绝非 Office 扩展名")
     void renderRejectsUnsupportedExtension() {
         var tool = new OfficeRenderTool(new StubConverter("x"), config);
         var result = tool.execute(Map.of("path", "notes.txt"), null).join();
@@ -41,7 +41,7 @@ class OfficeToolsTest {
     }
 
     @Test
-    @DisplayName("office_convert 转换到目标格式")
+    @DisplayName("document_convert 转换到目标格式")
     void convertToTargetFormat() {
         var tool = new OfficeConvertTool(new StubConverter("out/deck.pdf"), config);
         var result = tool.execute(Map.of("path", "deck.pptx", "format", "PDF"), null).join();
@@ -52,7 +52,7 @@ class OfficeToolsTest {
     }
 
     @Test
-    @DisplayName("office_convert 拒绝不支持的格式")
+    @DisplayName("document_convert 拒绝不支持的格式")
     void convertRejectsUnsupportedTarget() {
         var tool = new OfficeConvertTool(new StubConverter("x"), config);
         var result = tool.execute(Map.of("path", "deck.pptx", "format", "txt"), null).join();
@@ -77,7 +77,7 @@ class OfficeToolsTest {
     }
 
     @Test
-    @DisplayName("office_recalculate 仅接受表格扩展名")
+    @DisplayName("document_recalculate 仅接受表格扩展名")
     void recalculateValidatesSpreadsheet(@TempDir Path tempDir) {
         var tool = new OfficeRecalculateTool(new StubConverter("out/budget.xlsx"), config);
 

@@ -6,6 +6,7 @@ import net.linlan.dsh.domain.llm.adapter.LlmAdapter;
 import net.linlan.dsh.domain.llm.adapter.ResolvedRetryPolicy;
 import net.linlan.dsh.domain.llm.model.valobj.*;
 import net.linlan.dsh.domain.model.valobj.*;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -305,45 +306,62 @@ public class DeepSeekAdapter implements LlmAdapter {
 
         int nextIdx = 0;
         Integer textIdx = null;
-        Integer reasoningIdx = null;
+        List<OpenBlock> blocks = new ArrayList<>();
         if (content != null && !content.isEmpty()) {
             textIdx = nextIdx++;
+            OpenBlock block = new OpenBlock(textIdx, "text");
+            block.text.append(content);
+            blocks.add(block);
             publisher.submit(new StreamChunk.BlockStart(textIdx, "text"));
             publisher.submit(new StreamChunk.TextDelta(textIdx, content));
         }
         if (reasoning != null && !reasoning.isEmpty()) {
-            reasoningIdx = nextIdx++;
+            int reasoningIdx = nextIdx++;
+            OpenBlock block = new OpenBlock(reasoningIdx, "reasoning");
+            block.text.append(reasoning);
+            blocks.add(block);
             publisher.submit(new StreamChunk.BlockStart(reasoningIdx, "reasoning"));
             publisher.submit(new StreamChunk.ReasoningDelta(reasoningIdx, reasoning));
             if (textIdx == null) {
                 int tIdx = nextIdx++;
+                OpenBlock synthesized = new OpenBlock(tIdx, "text");
+                synthesized.text.append(reasoning);
+                blocks.add(synthesized);
                 publisher.submit(new StreamChunk.BlockStart(tIdx, "text"));
                 publisher.submit(new StreamChunk.TextDelta(tIdx, reasoning));
             }
         }
+        for (JsonNode call : message.path("tool_calls")) {
+            OpenBlock block = new OpenBlock(nextIdx++, "tool-call");
+            block.callId = call.path("id").asText(null);
+            block.callName = call.path("function").path("name").asText(null);
+            JsonNode argumentsNode = call.path("function").path("arguments");
+            String arguments = argumentsNode.isTextual() ? argumentsNode.asText()
+                    : argumentsNode.isMissingNode() ? "" : objectMapper.writeValueAsString(argumentsNode);
+            block.text.append(arguments);
+            blocks.add(block);
+            publisher.submit(new StreamChunk.BlockStart(block.index, "tool-call"));
+            publisher.submit(new StreamChunk.ToolCallDelta(
+                    block.index,
+                    block.callId != null ? block.callId : "",
+                    block.callName,
+                    arguments
+            ));
+        }
 
-        if (textIdx == null && reasoningIdx == null) {
+        if (blocks.isEmpty()) {
             throw new LlmAdapterException("non-stream response has no content", LlmErrorCodes.EMPTY_RESPONSE);
         }
 
-        java.util.List<OpenBlock> blocks = new java.util.ArrayList<>();
-        if (textIdx != null) {
-            OpenBlock tb = new OpenBlock(textIdx, "text");
-            tb.text.append(content);
-            blocks.add(tb);
-        }
-        if (reasoningIdx != null) {
-            OpenBlock rb = new OpenBlock(reasoningIdx, "reasoning");
-            rb.text.append(reasoning);
-            blocks.add(rb);
-            if (textIdx == null) {
-                // synthesized text block already emitted
-                OpenBlock synth = new OpenBlock(textIdx != null ? textIdx : reasoningIdx + 1, "text");
-                synth.text.append(reasoning);
-                blocks.add(synth);
-            }
-        }
+        LlmFailure argumentsFailure = null;
         for (OpenBlock block : blocks) {
+            if ("tool-call".equals(block.kind)) {
+                LlmFailure invalid = validateToolArguments(block);
+                if (invalid != null) {
+                    if (argumentsFailure == null) argumentsFailure = invalid;
+                    continue;
+                }
+            }
             publisher.submit(new StreamChunk.BlockEnd(block.index, block.toContentBlock()));
         }
 
@@ -353,7 +371,13 @@ public class DeepSeekAdapter implements LlmAdapter {
         }
 
         String finishReason = choices.get(0).path("finish_reason").asText("stop");
-        publisher.submit(new StreamChunk.Finish(mapFinishReason(finishReason)));
+        FinishReason finish = mapFinishReason(finishReason);
+        if (argumentsFailure != null
+                && !(finish instanceof FinishReason.MaxTokens)
+                && !(finish instanceof FinishReason.Error)) {
+            finish = new FinishReason.Error(argumentsFailure);
+        }
+        publisher.submit(new StreamChunk.Finish(finish));
     }
 
     /**
@@ -668,14 +692,26 @@ public class DeepSeekAdapter implements LlmAdapter {
                     publisher.submit(new StreamChunk.TextDelta(newIdx, reasoningBlock.text.toString()));
                 }
 
-                // Close all blocks
+                LlmFailure argumentsFailure = null;
                 for (OpenBlock block : openBlocks) {
+                    if ("tool-call".equals(block.kind)) {
+                        LlmFailure invalid = validateToolArguments(block);
+                        if (invalid != null) {
+                            if (argumentsFailure == null) argumentsFailure = invalid;
+                            continue;
+                        }
+                    }
                     publisher.submit(new StreamChunk.BlockEnd(block.index, block.toContentBlock()));
                 }
                 if (pendingUsage != null) {
                     publisher.submit(new StreamChunk.Usage(pendingUsage));
                 }
                 FinishReason finish = pendingFinish != null ? pendingFinish : new FinishReason.Stop();
+                if (argumentsFailure != null
+                        && !(finish instanceof FinishReason.MaxTokens)
+                        && !(finish instanceof FinishReason.Error)) {
+                    finish = new FinishReason.Error(argumentsFailure);
+                }
                 if (finish instanceof FinishReason.Stop && openBlocks.isEmpty()) {
                     finish = new FinishReason.Error(new LlmFailure(
                             "model returned a completed response with no content",
@@ -773,6 +809,26 @@ public class DeepSeekAdapter implements LlmAdapter {
             return false;
         }
         throw new LlmAdapterException("SSE payload stream ended without [DONE]", LlmErrorCodes.STREAM_CLOSED);
+    }
+
+    /** 完整工具参数必须是单个 JSON object；合法 object 的字段校验由工具层负责。 */
+    private LlmFailure validateToolArguments(OpenBlock block) {
+        String arguments = block.text.toString();
+        String name = block.callName != null ? block.callName : "";
+        String detail;
+        try {
+            JsonNode parsed = objectMapper.reader()
+                    .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(arguments);
+            if (parsed != null && parsed.isObject()) return null;
+            detail = "Tool arguments must be a JSON object";
+        } catch (Exception exception) {
+            detail = "Tool arguments are not valid JSON";
+        }
+        return new LlmFailure(
+                "Tool call \"" + name + "\": " + detail + "\n\nReceived arguments:\n" + arguments,
+                LlmErrorCodes.INVALID_TOOL_ARGUMENTS
+        );
     }
 
     /**

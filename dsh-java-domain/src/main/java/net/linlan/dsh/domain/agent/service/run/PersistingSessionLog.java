@@ -8,8 +8,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 持久化会话日志——在内存 WAL 基础上镜像写入持久化事件存储。
@@ -23,8 +26,8 @@ import java.util.concurrent.Executors;
  * 异步写后内存 WAL 立即返回，落库在单线程执行器中按序执行（保序）；
  * 会话收集（AgentCollectNode）读的是内存 events()，不依赖落库完成。
  * <p>
- * 代价：进程崩溃时可能丢失尚未落库的尾部事件（窗口通常在毫秒级），
- * 对本工具的事件回放场景可接受。
+ * 普通 assistant chunk 仍异步写入；模型请求和失败归还等关键路径通过
+ * {@link #awaitPersistence()} 等待此前写入并传播失败，缩小崩溃恢复窗口。
  * <p>
  * 该类位于 infrastructure 层，domain 层的 SessionLog 保持纯净
  * （仅依赖 types SPI，零 Spring 注解）。
@@ -39,6 +42,7 @@ public class PersistingSessionLog extends SessionLog {
 
     /** 单线程落库执行器：保证同一 session 的事件按 seq 顺序写入 */
     private final ExecutorService writer;
+    private final AtomicReference<Throwable> writeFailure = new AtomicReference<>();
 
     /**
      * 构造持久化会话日志。
@@ -87,9 +91,27 @@ public class PersistingSessionLog extends SessionLog {
             try {
                 writeTask.run();
             } catch (Exception e) {
-                // 异步落库失败不再打断主流程（内存 WAL 仍完整），仅记录错误
+                writeFailure.compareAndSet(null, e);
                 log.error("[session] 事件异步落库失败 sessionId={}: {}", sessionId(), e.getMessage(), e);
             }
         });
+    }
+
+    /** 通过同一 writer 等待此前写入完成，并传播已发生的写失败。 */
+    @Override
+    public void awaitPersistence() {
+        Future<?> barrier = writer.submit(() -> { });
+        try {
+            barrier.get();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for session persistence", exception);
+        } catch (ExecutionException exception) {
+            throw new IllegalStateException("Session persistence barrier failed", exception.getCause());
+        }
+        Throwable failure = writeFailure.get();
+        if (failure != null) {
+            throw new IllegalStateException("Session persistence failed: " + failure.getMessage(), failure);
+        }
     }
 }

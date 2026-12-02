@@ -13,6 +13,7 @@
 > 4. **DTO 命名规范**：对外 DTO 统一 `*DTO` 后缀。
 >
 > **任务统计**：迭代一为 **9 个任务组**、**24 个子任务节**、约 **55 条可勾选条目**；迭代二（第十一节）新增 **12 个任务组**、**46 条验收条目（均已完成）**。
+> 迭代三（第十二节）为 alpha.3 落地清单：本轮适用的无表变更已实施并验收；`apply_patch`、存储专项、headless preset、模型切换压力检查、根注册表与 MCP 启动等待等未勾选项仍为后续专项。
 >
 > **完成状态图例**：`[x]` 已完成 ｜ `[ ]` 待办/后续优化
 
@@ -180,7 +181,7 @@
 - [x] 内置组合默认 `interrupt=false`，不注册 `interrupt_agent`；验收：工具目录断言（当前 `AgentToolCatalog` 未注册 interrupt 工具）
 
 ### 11.3 Office 能力工具化
-- [x] 新增 `office_render` / `office_convert` / `office_recalculate` 三个工具并注册到工具目录；验收：加载技能后目录含三工具 —— `dsh-java-domain/.../tool/office/`
+- [x] 新增三个 Office 工具并注册到工具目录（迭代二原名 `office_render` / `office_convert` / `office_recalculate`，alpha.3 按 §12.3 迁移为 `document_*`）；验收：加载技能后目录含当前三工具 —— `dsh-java-domain/.../tool/office/`
 - [x] 收敛 `OfficeSkill`：删除三个旧技能动作，保留 `office` 路由与 docx/pptx/xlsx 编写技能；验收：技能清单
 - [x] 删除 `skill-office.node/cli` 与 `DSH_BUNDLED_OFFICE_*` 配置/环境变量，新增 `pythonEnvironment`；验收：配置读取无旧键（当前仓库无旧键，已新增 `dsh.office.python-environment`）
 - [x] 新增 Office Kit 输出治理配置（`outputDirectory`/`outputRetentionMs`/`maxOutputStoreBytes`），复用转换端口与 `OfficeKitOutputStore`；验收：过期清理单测
@@ -293,3 +294,58 @@
 - [x] 明确 `dsh-desktop` 0.2.3 的 Managed 默认仍拉起内嵌 Java JAR（连接器 / EMIS / Bot / 数字人由本仓实现），避免默认切换 `dsh-rust` sidecar 导致功能降级；验收：desktop README / tasks 记录该策略
 - [x] 与 `dsh-rust` 0.2.3 sidecar 契约并存：桌面可用 `DSH_AGENT_RUNTIME=rust` / `DSH_RUST_BIN` 显式切换，Java 不可用时自动回退 Rust；验收：`dsh-rust` README §5.2、`dsh-desktop` README「智能体运行时选择」一致
 - [x] 发布包同时内置 `dsh-java-app.jar`、JRE 17 与 `dsh-runtime`；验收：`dsh-desktop` `agent:prepare` 与 CI 构建步骤覆盖
+
+---
+
+## 12. 参考源 alpha.3 增量（迭代三）
+
+> 对齐基线：`4b399c39a6..841f76d3c5`（`dsh-v0.2.3-alpha.2` → `dsh-v0.2.3-alpha.3`），共 1150 个提交；状态：本轮适用的无表变更已实施，未勾选项均为明确延期/后续专项。
+> 范围边界：本轮未新增 Maven 模块、第三方依赖或数据库表；未把上游 TypeScript 包名、DDL 或客户端页面机械移植到 Java。
+
+### 12.1 上游同步与适用性筛分
+- [x] `deepseek-harness` 快进至 `dsh-v0.2.3-alpha.3`，HEAD `841f76d3c5`；确认相对 alpha.2 新增 1150 个提交
+- [x] 按升级指南与代表性差异筛出 Session 存储、工具/错误、恢复、Subagent 模型、SDK/MCP，以及根注册表/time-context 专项评估项
+- [x] 排除纯版本、锁文件、生成快照、CI、test-only、无行为重构与 Client/Desktop/Forge/原生 CUA 等非 Java 服务端范围
+
+### 12.2 Session 存储间隙核对与实施
+- [x] 核对 `SqliteSessionEventStore` 与 `harness_session_event_log`：已按每事件一行保存，序号/类型/时间独立，无 `frameEvents` 迁移项
+- [ ] 评审派生视图、冷归档与压缩的必要性；若需新增表，先修订数据边界并给出双库迁移与回滚方案
+- [ ] 实现损坏恢复 `replace|report`、锁库 `SESSION_STORAGE_LOCKED` 与归档/恢复互斥（评审通过后）
+- [ ] 验收停进程备份、迁移回滚、坏帧、锁库不替换、恢复竞争、压缩后事件与派生视图一致
+
+### 12.3 工具命名、FS 开关与参数错误
+- [x] 三个 `office_*` 模型可见工具名迁移为 `document_*`，同步技能提示与真实引用；保留 Java 包名、`Office*` 类名和 `office` 技能，无双注册旧别名；历史 JSONL Session 事件可读取且不重新 dispatch。仓库无生产 `tool-office` 配置行，未新增虚假 `tool-document` 键
+- [ ] 完整 `apply_patch` 文件修改能力及 `applyPatch = 显式值 ?: edit` 开关组合；本轮明确延期，不新增空壳工具/配置
+- [x] DeepSeek/Anthropic 非法 JSON/非对象工具参数改报 `INVALID_TOOL_ARGUMENTS`；默认 normal 重试包含该码，自定义 `retryableCodes` 不变；合法 object 的工具字段错误仍为 `INVALID_ARGS`
+- [x] 运行时从首个工具块起缓冲失败尝试，成功按序释放、可重试失败丢弃、非重试失败保留终态；避免 chunk 泄漏和重复正文
+- [x] 同步 error-codes/CHANGELOG，覆盖适配器、重试与工具错误边界测试
+
+### 12.4 恢复可靠性
+- [x] 复用 inbox splice、`step/start`、`turn/end` 投影 pending/interrupted claim；未结算 claim 幂等归还并保持顺序，显式 clear 不复活
+- [x] `step/start` 与 claimed 消息同批写入；失败收尾按“归还 → `turn/end` → 投影 → 通知”执行；首个模型请求前和失败归还后经过持久化屏障
+- [x] resume 仅处理 seed 后的 live suffix 并幂等补 Interrupted closer；fork 不关闭/复活父 claim，子 live claim 可恢复
+- [x] 覆盖崩溃恢复、崩溃父 Session 的 fork、step 前失败归还、屏障等待/写失败传播及通知顺序
+- [ ] 模型切换压力检查前移到 pre-step；Java 无同构组件，本轮未实施
+- [ ] headless 按 Session ID 恢复接入 agent preset 注册表，保留 preset 并释放关闭轮次状态；本轮未实施
+
+### 12.5 Subagent 模型配置
+- [x] 不持久化 descriptor 模型策略；通过共享实时 `SubagentModelResolver` 读取 HostSettings 默认模型，固定“显式路由 > 默认模型 > 父 options > provider 既有回退”优先级
+- [x] 进程内工具支持可选 `provider`/`model`/`reasoning_effort`；显式路由精确匹配唯一 enabled 设置并重建完整 options，错误/歧义路由在启动前返回 `INVALID_ARGS`
+- [x] `ReactLoopAgent` 传递 `options.reasoningEffort()`；显式路由未给 effort 时清空继承值，仅 effort 时使用默认模型
+- [x] 覆盖默认继承、显式覆盖、仅 effort、运行时切换、错误路由不启动 provider 和默认路由不进入提示；进程外 provider 与 Plugins 页面不包含在本次范围
+
+### 12.6 SDK / MCP 条件对齐
+- [ ] `mcpStartupTimeoutMs` 缺省/0 不等待、首次连接结束提前返回、超时返回；Java 缺少对应 initialize 与首次连接协调基础，本轮不增加字段
+- [x] 确认 `harness.extensions.mcp.servers` 的 `List<McpServer>` 即独立 server 配置行，不新增平行字典或合并层
+- [x] 固定多 server 顺序、同名替换、工厂/连接部分失败、注册回滚、工具 disposer 与应用关闭回收；修复工厂异常中断和注册失败资源泄漏
+
+### 12.7 专项评估与后续候选
+- [ ] 根工具注册表专项设计：根/作用域选择、`exec.definition`、PTC 直接调用限制与相关错误码；未完成设计前不改 `ToolRegistry`
+- [x] time-context：确认 Java 当前为系统提示注入，无对应持久化用户消息，不执行上游文本迁移
+- [x] workspace-changes：确认 Java 无对应改动快照组件，本版不纳入 3 秒超时变更
+- [ ] 侧会话、云 ASR/TTS、实验 IM 分别独立提案，不纳入本次已对齐口径
+
+### 12.8 文档与验证收口
+- [x] 按真实实现更新 `spec.md`、`design.md`、`tasks.md`、`error-codes.md`、CHANGELOG 与 development notes；延期项保持未完成
+- [x] Session 级验收 32 个测试通过：真实 JSONL 旧事件回放、新工具暴露、claim 单次恢复、持久化屏障与 HostSettings 切换后的连续 Subagent 模型解析
+- [x] 全量 `mvn test`：12 个 reactor 模块全部 SUCCESS，合计 2215 个测试，0 failure / 0 error / 3 skipped

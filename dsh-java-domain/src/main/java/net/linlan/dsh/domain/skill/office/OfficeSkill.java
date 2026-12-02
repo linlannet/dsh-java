@@ -28,9 +28,9 @@ public class OfficeSkill implements ISkillProviderPort {
     private static final String CONTENT = """
             # Office
 
-            - Preview or export: `office_render(path=...)` writes a PDF under the office-kit outputs.
-            - Format conversion: `office_convert(path=..., format=pdf|docx|xlsx|pptx|odt|ods|odp)`.
-            - Spreadsheet formulas: `office_recalculate(path=...)` re-saves the workbook as xlsx.
+            - Preview or export: `document_render(path=...)` writes a PDF under the office-kit outputs.
+            - Format conversion: `document_convert(path=..., format=pdf|docx|xlsx|pptx|odt|ods|odp)`.
+            - Spreadsheet formulas: `document_recalculate(path=...)` re-saves the workbook as xlsx.
             - Before writing Word, PowerPoint or Excel content, use `skill(name="office", resource="docx|pptx|xlsx")` to read only the matching format guide.
             - Outputs are artifacts; report the returned path instead of pasting binary content.
             """;

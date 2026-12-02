@@ -14,14 +14,14 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * office_render 将 Office 文档渲染为 PDF 预览产物。
+ * document_render 将 Office 文档渲染为 PDF 预览产物。
  *
  * <p>调用流程：校验路径 → 调用转换端口 → 记录输出工件。</p>
- * <p>示例：{@code office_render(path="report.docx")} 输出 PDF 路径。</p>
+ * <p>示例：{@code document_render(path="report.docx")} 输出 PDF 路径。</p>
  */
 public final class OfficeRenderTool implements ToolDefinition {
 
-    private static final String NAME = "office_render";
+    private static final String NAME = "document_render";
 
     private final IOfficeConverterPort converter;
     private final OfficeKitConfig config;

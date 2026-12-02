@@ -27,6 +27,7 @@ public final class LlmErrorCodes {
     public static final String TRANSPORT = "TRANSPORT";
     public static final String AUTH = "AUTH";
     public static final String INVALID_REQUEST = "INVALID_REQUEST";
+    public static final String INVALID_TOOL_ARGUMENTS = "INVALID_TOOL_ARGUMENTS";
     /** 保留旧码用于其他解析失败；内容拒答使用 CONTENT_REFUSED。 */
     public static final String MALFORMED_RESPONSE = "MALFORMED_RESPONSE";
     public static final String CONTENT_REFUSED = "CONTENT_REFUSED";
@@ -36,6 +37,6 @@ public final class LlmErrorCodes {
 
     /** 普通重试策略默认可重试的错误码。 */
     public static final java.util.List<String> DEFAULT_RETRYABLE_CODES = java.util.List.of(
-            EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT
+            EMPTY_RESPONSE, INVALID_TOOL_ARGUMENTS, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT
     );
 }

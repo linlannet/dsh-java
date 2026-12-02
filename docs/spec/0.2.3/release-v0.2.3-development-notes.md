@@ -114,3 +114,26 @@ v0.2.3 以**移动端接入**为主线，包含三块内容：
 **不纳入**：Cordis/包导出、Client/Desktop、macOS AX、Python/Node 运行时、Forge、账号、文档技能、Node 版本前置，原因见 spec §8.13。
 
 **发布口径**：§8.14–§8.21 的代码、任务清单与自动化验证已完成；连接器 P0（飞书/企微/钉钉 Provider + 插件注册桥 + AES-GCM 缓存）已验证，Notion/Linear 与 MCP 账号待接入；正式发布仍须遵循项目发布审核，并保留内存态与 upstream-skills 元数据边界。
+
+## 8. 迭代三：参考源 alpha.3 无表变更实施记录（2026-12-02）
+
+参考源 `deepseek-harness` 已从 `4b399c39a6`（`dsh-v0.2.3-alpha.2`）快进至 `841f76d3c5`（`dsh-v0.2.3-alpha.3`），新增 1150 个提交。本轮按已批准的无表变更计划完成适用能力，详细语义见 `spec.md` §9、设计方案见 `design.md` 第四章、任务状态见 `tasks.md` 第十二节。
+
+| 能力域 | Java 最终结论 |
+| --- | --- |
+| Session 行式存储 | 已满足每事件一行；派生视图、冷归档/压缩、损坏恢复与锁库保护延期 |
+| Document 工具 | 新会话仅暴露 `document_render`/`document_convert`/`document_recalculate`；历史 `office_*` 事件可读且不重新 dispatch，无双注册别名 |
+| 工具参数与安全重试 | `INVALID_TOOL_ARGUMENTS` 已正式接入 DeepSeek/Anthropic 和默认 normal 重试；合法 object 的字段错误仍为 `INVALID_ARGS`，失败尝试 chunk 不泄漏 |
+| Inbox 恢复 | 已实现 claim 幂等归还、live suffix 中断恢复、fork 隔离和关键路径持久化屏障；不新增事件类型或表 |
+| Subagent 模型配置 | 进程内支持实时默认模型、显式 provider/model 与 reasoning effort；显式路由重建完整 options，进程外 provider 不扩展 |
+| MCP | 保留独立 `List<McpServer>` 配置行，补齐顺序、同名替换、部分失败回滚和关闭回收；`mcpStartupTimeoutMs` 延期 |
+| 根注册表 / time-context / workspace-changes | 分别为专项设计、无对应持久化记录、无对应组件，不做机械移植 |
+
+**明确延期**：完整 `apply_patch`、派生/冷归档表、SQLite 物理损坏恢复与锁库、headless preset registry、模型切换压力检查、根工具注册表、`mcpStartupTimeoutMs`、进程外 Subagent 模型覆盖。侧会话、云 ASR/TTS 与实验 IM 仍需独立提案。
+
+**验证记录**：
+- Document 聚焦测试 23 个、参数/重试测试 47 个、恢复测试 20 个、Subagent 测试 25 个，均通过。
+- MCP 生命周期与配置测试 11 个通过，覆盖工厂/连接部分失败、同名替换、注册回滚、disposer 与 `ContextClosedEvent`。
+- Session 级验收 32 个测试通过：真实 JSONL 旧 `office_*` 事件回放、新会话 `document_*` 暴露、claim 中断后单次恢复、持久化屏障，以及 HostSettings 切换后的连续 Subagent 默认模型解析。
+- 全量 `mvn test` 通过：12 个 reactor 模块全部 SUCCESS，合计 2215 个测试，0 failure / 0 error / 3 skipped。首轮仅既有 `HttpMcpResourcePortTest.sseListsResources` 因 SSE 测试流关闭竞态报错，该测试类 isolated 9 个测试及第二轮全量均通过，未修改无关 SSE 实现。
+- 本轮未新增 Maven 模块、第三方依赖或数据库表。

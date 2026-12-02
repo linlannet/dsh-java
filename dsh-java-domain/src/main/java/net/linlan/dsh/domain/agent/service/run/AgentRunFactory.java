@@ -14,8 +14,11 @@ import net.linlan.dsh.domain.agent.service.run.tool.AgentToolCatalog.AgentToolCo
 import net.linlan.dsh.domain.agent.service.compaction.CompactionEngine;
 import net.linlan.dsh.domain.hooks.IHookService;
 import net.linlan.dsh.domain.llm.adapter.port.ILlmRuntimePort;
+import net.linlan.dsh.domain.session.event.model.entity.SessionEvent;
 import net.linlan.dsh.domain.session.event.model.entity.SessionHeader;
 import net.linlan.dsh.domain.session.event.model.entity.SessionLog;
+import net.linlan.dsh.domain.session.event.model.valobj.TurnEndReason;
+import net.linlan.dsh.domain.session.event.service.SessionEventFactory;
 import net.linlan.dsh.domain.task.permission.adapter.port.IPermissionMatrixPort;
 import net.linlan.dsh.domain.tool.adapter.ToolRegistry;
 import net.linlan.dsh.domain.tool.service.MatrixRuntimeApprovalGate;
@@ -88,6 +91,7 @@ public class AgentRunFactory implements AgentRunLifecycle {
 
     @Override
     public AgentRun resume(String agentId, AgentOptions options, String cwd, SessionLog session) {
+        closeInterruptedTurn(session);
         return wireAgent(agentId, options, cwd, session);
     }
 
@@ -128,8 +132,23 @@ public class AgentRunFactory implements AgentRunLifecycle {
         );
     }
 
+    static void closeInterruptedTurn(SessionLog session) {
+        boolean open = false;
+        var events = session.events();
+        int seedLength = session.header() != null ? session.header().seedLength() : 0;
+        for (int i = seedLength; i < events.size(); i++) {
+            SessionEvent event = events.get(i);
+            if (event instanceof SessionEvent.TurnStart) open = true;
+            if (event instanceof SessionEvent.TurnEnd) open = false;
+        }
+        if (open) {
+            session.append(SessionEventFactory.turnEnd(new TurnEndReason.Interrupted()));
+        }
+    }
+
     private AgentRun wireAgent(String agentId, AgentOptions options, String cwd, SessionLog session) {
         Inbox inbox = new Inbox(session, LoggingInboxNotifications.INSTANCE);
+        inbox.restoreInterrupted();
         String sessionId = session.sessionId();
         AtomicReference<AgentOptions> optionsReference = new AtomicReference<>(options);
         AtomicReference<String> cwdReference = new AtomicReference<>(cwd);

@@ -1,11 +1,15 @@
 package net.linlan.dsh.domain.agent.service.subagent;
 
 import net.linlan.dsh.domain.agent.model.entity.AgentOptions;
+import net.linlan.dsh.domain.agent.model.valobj.ApprovalModeVO;
 import net.linlan.dsh.domain.model.valobj.ContentBlock;
 import net.linlan.dsh.domain.model.valobj.TextBlock;
 import net.linlan.dsh.domain.model.entity.ToolDefinition;
 import net.linlan.dsh.domain.model.entity.ToolExecutionResult;
 import net.linlan.dsh.domain.model.entity.ToolRunContext;
+import net.linlan.dsh.domain.runtime.setting.IModelSettingQueryService;
+import net.linlan.dsh.domain.runtime.setting.model.valobj.ModelSettingVO;
+import net.linlan.dsh.domain.tool.model.error.ToolArgsError;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,12 +24,15 @@ import java.util.function.Supplier;
 public class SubagentTool implements ToolDefinition {
 
     private static final String DEFAULT_TOOL_NAME = "subagent";
+    private static final int DEFAULT_MAX_TOKENS = 4096;
 
     private final String toolName;
     private final SubagentRegistry registry;
     private final String providerName;
     private final Supplier<AgentOptions> parentOptionsSupplier;
     private final String parentSessionId;
+    private final SubagentModelResolver defaultModelResolver;
+    private final IModelSettingQueryService modelSettingQueryService;
     private final AtomicInteger nameCounter = new AtomicInteger(0);
 
     /**
@@ -74,11 +81,28 @@ public class SubagentTool implements ToolDefinition {
             Supplier<AgentOptions> parentOptionsSupplier,
             String parentSessionId
     ) {
+        this(registry, providerName, toolName, parentOptionsSupplier, parentSessionId, null, null);
+    }
+
+    /**
+     * 初始化支持实时默认模型和显式路由的进程内子智能体工具。
+     */
+    public SubagentTool(
+            SubagentRegistry registry,
+            String providerName,
+            String toolName,
+            Supplier<AgentOptions> parentOptionsSupplier,
+            String parentSessionId,
+            SubagentModelResolver defaultModelResolver,
+            IModelSettingQueryService modelSettingQueryService
+    ) {
         this.registry = registry;
         this.providerName = providerName;
         this.toolName = toolName;
         this.parentOptionsSupplier = parentOptionsSupplier;
         this.parentSessionId = parentSessionId;
+        this.defaultModelResolver = defaultModelResolver;
+        this.modelSettingQueryService = modelSettingQueryService;
     }
 
     @Override
@@ -129,6 +153,23 @@ public class SubagentTool implements ToolDefinition {
         nameProp.put("description", "Optional sibling-unique name for the subagent.");
         properties.put("name", nameProp);
 
+        if (registry.resolve(providerName).capabilities().localAgent()) {
+            Map<String, Object> modelProp = new LinkedHashMap<>();
+            modelProp.put("type", "string");
+            modelProp.put("description", "Exact model id for the subagent. Supply it together with `provider`.");
+            properties.put("model", modelProp);
+
+            Map<String, Object> providerProp = new LinkedHashMap<>();
+            providerProp.put("type", "string");
+            providerProp.put("description", "Exact provider id for the subagent. Supply it together with `model`.");
+            properties.put("provider", providerProp);
+
+            Map<String, Object> effortProp = new LinkedHashMap<>();
+            effortProp.put("type", "string");
+            effortProp.put("description", "Optional reasoning effort id. Without an explicit route, it applies to the default subagent model.");
+            properties.put("reasoning_effort", effortProp);
+        }
+
         props.put("properties", properties);
         props.put("required", List.of("prompt"));
 
@@ -174,6 +215,13 @@ public class SubagentTool implements ToolDefinition {
         }
 
         SubagentProvider provider = registry.resolve(providerName);
+        AgentOptions childOptions;
+        try {
+            childOptions = resolveChildOptions(argMap, provider.capabilities().localAgent());
+        } catch (ToolArgsError error) {
+            return CompletableFuture.completedFuture(ToolExecutionResult.fail(error.toFailure()));
+        }
+
         String requestedName = argMap.get("name") instanceof String n && !n.isBlank() ? n.trim() : null;
         String agentName = requestedName != null
                 ? requestedName
@@ -181,7 +229,7 @@ public class SubagentTool implements ToolDefinition {
 
         SubagentProvider.SubagentStartRequest request = new SubagentProvider.SubagentStartRequest(
                 prompt,
-                parentOptionsSupplier == null ? null : parentOptionsSupplier.get(),
+                childOptions,
                 parentSessionId,
                 0,              // delegationDepth (top-level)
                 List.of(),      // enabledTools (all)
@@ -214,6 +262,89 @@ public class SubagentTool implements ToolDefinition {
                 "SUBAGENT_ERROR"
         ));
     }
+
+    private AgentOptions resolveChildOptions(Map<String, Object> args, boolean localAgent) {
+        String model = optionalText(args, "model");
+        String provider = optionalText(args, "provider");
+        String reasoningEffort = optionalText(args, "reasoning_effort");
+        boolean hasModelRequest = model != null || provider != null || reasoningEffort != null;
+
+        if (!localAgent) {
+            if (hasModelRequest) {
+                throw new ToolArgsError("model selection is only supported by in-process subagents");
+            }
+            return parentOptionsSupplier == null ? null : parentOptionsSupplier.get();
+        }
+        if ((model == null) != (provider == null)) {
+            throw new ToolArgsError("child LLM `provider` and `model` must be supplied together");
+        }
+
+        if (model == null) {
+            AgentOptions defaults = defaultOptions();
+            if (reasoningEffort == null) {
+                return defaults;
+            }
+            if (defaults == null) {
+                throw new ToolArgsError("reasoning_effort requires an effective subagent model");
+            }
+            return defaults.withReasoningEffort(reasoningEffort);
+        }
+
+        ModelSettingVO setting = resolveExplicitRoute(provider, model);
+        AgentOptions defaults = defaultOptions();
+        Integer maxTokens = defaults == null || defaults.maxTokens() == null
+                ? DEFAULT_MAX_TOKENS : defaults.maxTokens();
+        ApprovalModeVO approvalMode = defaults == null || defaults.approvalMode() == null
+                ? ApprovalModeVO.REQUEST_APPROVAL : defaults.approvalMode();
+        AgentOptions selected = new AgentOptions(
+                setting.channelCode(),
+                setting.providerCode(),
+                setting.modelCode(),
+                maxTokens,
+                null,
+                setting.baseUrl(),
+                setting.apiKeyRef(),
+                setting.protocol(),
+                approvalMode
+        );
+        return selected.withReasoningEffort(reasoningEffort);
+    }
+
+    private AgentOptions defaultOptions() {
+        if (defaultModelResolver != null) {
+            return defaultModelResolver.resolve();
+        }
+        return parentOptionsSupplier == null ? null : parentOptionsSupplier.get();
+    }
+
+    private ModelSettingVO resolveExplicitRoute(String provider, String model) {
+        if (modelSettingQueryService == null) {
+            throw new ToolArgsError("explicit subagent model selection is not configured");
+        }
+        List<ModelSettingVO> matches = modelSettingQueryService.queryAll().stream()
+                .filter(ModelSettingVO::enabled)
+                .filter(setting -> provider.equals(setting.providerCode()))
+                .filter(setting -> model.equals(setting.modelCode()))
+                .toList();
+        if (matches.size() != 1) {
+            throw new ToolArgsError(matches.isEmpty()
+                    ? "child LLM route is unknown or disabled: " + provider + "/" + model
+                    : "child LLM route is ambiguous: " + provider + "/" + model);
+        }
+        return matches.get(0);
+    }
+
+    private static String optionalText(Map<String, Object> args, String name) {
+        Object value = args.get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof String text)) {
+            throw new ToolArgsError(name + " must be a string");
+        }
+        return text.isBlank() ? null : text.trim();
+    }
+
     /**
      * 判断当前状态是否满足条件。
      * 流程：应用领域规则 → 更新领域对象 → 返回结果。

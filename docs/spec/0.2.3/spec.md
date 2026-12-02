@@ -13,6 +13,8 @@
 > **本阶段边界**：本文档仅定义"做什么（What）"与验收标准，不包含类签名、算法与部署实现等"怎么做（How）"细节。
 >
 > **迭代二声明**：§8 为 v0.2.3 迭代二新增范围（参考源 `v0.2.2-alpha.3` ~ `v0.2.2-rc.2` 升级项对齐），与迭代一（§5 移动端接入）并行归档于本版本；其技术方案见 `design.md` 第三章、任务见 `tasks.md` 第十一节。迭代二仍遵守**不新增 Maven 模块、不新增数据库表**的边界，第三方依赖以复用既有能力为准。
+>
+> **迭代三声明**：§9 记录参考源 `dsh-v0.2.3-alpha.2` 至 `dsh-v0.2.3-alpha.3` 的增量与 Java 落地状态，技术方案见 `design.md` 第四章、任务见 `tasks.md` 第十二节。本轮已完成 Document 工具契约、非法工具参数与安全重试、Inbox 恢复与持久化屏障、进程内 Subagent 模型路由及 MCP 生命周期固化；明确标注的延期项不计入完成范围。全程未新增 Maven 模块、第三方依赖或数据库表。
 
 ---
 
@@ -376,9 +378,9 @@ C --> MP : Response<...>
 
 # **8. 参考源升级项对齐（平台能力对齐 · 迭代二）**
 
-> 来源：参考源 `deepseek-harness` 最新发布 tag `dsh-v0.2.3-alpha.2`（2026-11-22）。本版对齐基线取 `docs/upgrade-guide/v0.2.2-alpha.3/`、`v0.2.2-rc.1/`、`v0.2.2-rc.2/`、`v0.2.2-rc.3/`、`v0.2.2-rc.4/`、`v0.2.2-rc.5/`、`v0.2.3-alpha.1/` 共 82 条升级项中**适用于 Java 服务端**的部分。
-> 说明：v0.2.2 已对齐 `v0.2.2-alpha.2` 的 3 条平台能力；§8.1–§8.12 对齐至 `v0.2.2-rc.2`，§8.14–§8.21 补齐 `v0.2.2-rc.3` 起新增的 40 条升级项（rc.3 22 条、rc.4 3 条、rc.5 14 条、alpha.1 1 条）。参考源 master 上尚未进入任何发布 tag 的改动不在本版范围。
-> 版本联动：Java `0.2.3` 对应参考源 tag `dsh-v0.2.3-alpha.2`；后续 Java 版本按“主.次.修订”与参考源 tag 对齐，Java 版本号不携带 `alpha`/`rc` 后缀，参考 tag 记录于本文档。
+> 来源：迭代二对齐参考源 tag `dsh-v0.2.3-alpha.2`（2026-11-22）。对齐基线取 `docs/upgrade-guide/v0.2.2-alpha.3/`、`v0.2.2-rc.1/`、`v0.2.2-rc.2/`、`v0.2.2-rc.3/`、`v0.2.2-rc.4/`、`v0.2.2-rc.5/`、`v0.2.3-alpha.1/` 共 82 条升级项中**适用于 Java 服务端**的部分。
+> 说明：v0.2.2 已对齐 `v0.2.2-alpha.2` 的 3 条平台能力；§8.1–§8.12 对齐至 `v0.2.2-rc.2`，§8.14–§8.21 补齐 `v0.2.2-rc.3` 起新增的 40 条升级项（rc.3 22 条、rc.4 3 条、rc.5 14 条、alpha.1 1 条）。该范围仅描述迭代二；`dsh-v0.2.3-alpha.3` 增量见 §9。
+> 版本联动：Java `0.2.3` 的迭代二实现对应参考源 tag `dsh-v0.2.3-alpha.2`；迭代三已跟踪 `dsh-v0.2.3-alpha.3`，但待评审/待实施项不计入已对齐范围。
 
 ## **8.1 统一错误码与 HarnessError 体系**
 
@@ -422,7 +424,7 @@ C --> MP : Response<...>
 
 ### **8.3.1 Business Rules**
 
-1. **工具替代技能动作**：注册 `office_render`、`office_convert`、`office_recalculate` 三个 Office 工具；不再注册 `office-render`、`office-recalculate`、`office-export-pdf` 技能。
+1. **工具替代技能动作**：迭代二最初注册 `office_render`、`office_convert`、`office_recalculate`，alpha.3 已按 §9.2 更名为 `document_render`、`document_convert`、`document_recalculate`；不再注册 `office-render`、`office-recalculate`、`office-export-pdf` 技能。
    a. Acceptance criteria: [加载 Office 技能后的下一步] → [工具目录含 3 个 office_* 工具]
 2. **技能收敛**：保留 `office` 路由技能；rc.5 起移除 `office-docx`、`office-pptx`、`office-xlsx` 三个独立技能，Word/PowerPoint/Excel 指导以精简正文内联到 `office` 技能，`tool-office` 默认仅在加载 `office` 时激活。
    a. Acceptance criteria: [技能清单] → [仅含 `office` 一个 Office 技能]
@@ -688,6 +690,80 @@ P0 已落地：通用账号契约、评估目录、三个服务端取号 Provide
 
 > 实现细节见 `design.md` §3.13.8，任务与测试见 `tasks.md` §11.20，错误码见 `error-codes.md` §3.22。
 
+# **9. 参考源 alpha.3 增量（迭代三）**
+
+> 同步基线：参考源 `4b399c39a6`（`dsh-v0.2.3-alpha.2`）至 `841f76d3c5`（`dsh-v0.2.3-alpha.3`，2026-11-28），共 1150 个提交。同步日期：2026-12-02。
+> 状态：本轮无表变更增量已实施并完成聚焦/Session 级验收；§9.2–§9.5 逐项标明最终语义，§9.1 存储专项及各节延期项不计入完成范围。既有“不新增 Maven 模块、第三方依赖和数据库表”的边界不变。
+
+## **9.1 Session SQLite 存储与生命周期**
+
+对应提交：`cbc6457226`、`9d2a72ff0f`、`febabea5cf`；升级指南：`sqlite-event-rows`。
+
+**Java 已满足**：`SqliteSessionEventStore` 与 `harness_session_event_log` 已按每事件一行保存，序号、类型和时间为独立列，不存在 `frameEvents` 帧布局迁移问题。
+
+**本轮延期，留待存储专项评审**：
+
+1. **派生视图与版本迁移**：上游为模型调用、工具调用和上下文压缩增加派生表，并把 schema 从 1 升至 3；Java 须先评估现有表与查询是否确有需要，不得直接照搬上游 DDL 或把 `user_version=3` 当作 Java 目标。
+2. **冷归档与压缩**：上游默认 `coldAfterDays=30`，`0` 表示全部内联，并支持按需存储压缩；Java 若采纳，须明确归档、恢复竞态和压缩期间读写规则。
+3. **损坏恢复**：`recovery=replace` 仅针对不可读数据库，原文件移动到 `<name>.unreadable-<时间戳>` 后新建空库，不删除原字节；`recovery=report` 保持拒绝打开。
+4. **锁库保护**：锁表示仍有活跃写者，超过 busy 超时后统一以 `SESSION_STORAGE_LOCKED` 失败，任何平台都不得替换锁库。
+5. **迁移安全**：迁移前停止相关进程并备份 SQLite 主文件及 WAL/SHM；升级失败须保持原文件不变，回退只能使用备份。
+
+以下验收留待存储专项，不属于本轮完成结论：[停进程备份后迁移] → [可升级并按备份回滚]；[坏帧/坏库] → [按 recovery 规则处理且不丢原字节]；[另一进程持锁] → [`SESSION_STORAGE_LOCKED` 且文件未移动]；[冷归档与压缩] → [事件可恢复、派生视图不丢]。
+
+## **9.2 工具命名、FS 默认开关与参数错误**
+
+对应提交：`284670f1eb`、`e0c79d0cd1`、`50669559f5`。
+
+1. **Document 工具改名（已实施）**：模型可见名称由 `office_render` / `office_convert` / `office_recalculate` 改为 `document_render` / `document_convert` / `document_recalculate`；参数、结果、OfficeKit 端口、错误码和 `office` 技能激活语义不变。Java 包名与 `Office*` 类名保持不变，不双注册旧工具别名。仓库不存在生产 `tool-office` 配置行，因此未新增无实际消费者的 `tool-document` 键。
+   - 历史 Session 中的 `office_*` 调用与结果仍可由事件存储和 `SessionLog.deriveMessages()` 原样读取；回放只重建消息，不重新 dispatch 工具。
+2. **`apply_patch` 默认值（延期）**：Java 当前未提供完整 `apply_patch` 文件修改能力，本轮不新增空壳工具或配置键。后续独立实施时须满足 `applyPatch = 显式值 ?: edit`，且 `edit=false` 的 minimal 组合不得暴露工具。
+3. **非法工具参数（已实施）**：DeepSeek/Anthropic 在完整工具块结束时校验 arguments；非法 JSON、数组、`null` 和标量均以 `INVALID_TOOL_ARGUMENTS` 形成 LLM 参数错误，不再归为 `MALFORMED_RESPONSE`，也不进入 `ToolCallExecutor`。多个非法调用保留首个错误，Provider 原生错误、`MaxTokens`、SSE `MALFORMED_RESPONSE` 与 `CONTENT_REFUSED` 的既有优先级不变。
+   - 合法 JSON object 缺字段或不符合具体工具约束时仍返回 `ToolArgsError/INVALID_ARGS`，不触发 LLM 参数重试。
+   - 默认 normal 重试策略包含 `INVALID_TOOL_ARGUMENTS`，显式 `retryableCodes` 保持原列表；失败尝试的工具 chunk 不泄漏，重试不重复已发布正文。
+
+Acceptance criteria：[新会话激活 office 技能] → [仅暴露三个 `document_*` 工具]；[读取旧 `office_*` 事件] → [调用与结果原样保留且不重新执行]；[完整参数不是 object] → [`INVALID_TOOL_ARGUMENTS` 且按策略安全重试]；[合法 object 缺字段] → [`INVALID_ARGS` 且不误入 LLM 重试]。
+
+## **9.3 恢复可靠性**
+
+对应提交：`da3ba0f245`、`02282f5d8d`；升级指南：`headless-session-preset`。
+
+1. **Inbox claim 恢复（已实施）**：复用 `agent/inbox/spliced`、`step/start`、`turn/end` 投影 pending/interrupted claim，不新增事件类型或表。未结算 claim 在异常、取消、压缩失败和步数限制等出口按消息 ID 幂等归还并保持原顺序，随后写入 `turn/end`；显式 `clear()` 的消息不得复活。
+2. **fork 隔离（已实施）**：resume 只处理 `SessionHeader.seedLength` 后的 live suffix，为悬空 turn 幂等补 Interrupted closer 后恢复 claim；fork 不为父 Session 合成 closer，父 claim 不复活，子 live claim 可恢复。
+3. **持久化屏障（已实施）**：`step/start` 与 claimed `user/message` 同批追加，首个模型请求前及失败归还收尾后等待此前事件写入完成。普通 assistant chunk 仍异步写入；屏障失败阻止后续模型/工具副作用。验收边界仅为已提交事件批次，不包含坏帧、物理坏库或锁库恢复。
+4. **模型切换压力检查（延期）**：Java 当前没有与上游同构的模型切换压力检查，本轮未伪造 pre-step 迁移；既有 claim 通知位于首个 checkpoint/模型上下文快照之前。
+5. **Headless preset 恢复（延期）**：按 Session ID 经 agent preset 注册表恢复及关闭轮次状态释放留待独立专项。
+
+Acceptance criteria：[claim 后中断并恢复] → [输入仅恢复一次]；[恢复崩溃父 Session 的 fork] → [父 claim 不复活]；[step 前失败] → [归还先于 `turn/end` 且持久化屏障完成后停止]；[显式 clear] → [输入不归还]。
+
+## **9.4 Subagent 模型配置**
+
+对应提交：`04a735f556`、`315d12af70`。
+
+1. **运行期解析（已实施）**：不把模型选择持久化到 descriptor；共享 `SubagentModelResolver` 每次委派实时读取 HostSettings 当前默认模型。
+2. **路由优先级（已实施）**：显式模型路由 > 默认 Subagent 模型 > 父 `AgentOptions`；无父配置且无 resolver 时保留 `SpawnInProcessProvider.defaultOptionsSupplier` 回退。仅设置 `reasoning_effort` 时也先解析默认 Subagent 模型。
+3. **显式路由（已实施）**：进程内工具暴露可选 `provider`、`model`、`reasoning_effort`；`provider` 与 `model` 必须同时提供，并经 `IModelSettingQueryService.queryAll()` 精确匹配唯一 enabled 路由。不完整、未知、禁用或歧义路由在 provider 启动前返回 `INVALID_ARGS`。选中后重建 channel/provider/model/baseUrl/apiKey/protocol，不复用父凭据；未显式给 effort 时清空继承 effort。
+4. **边界**：`ReactLoopAgent` 将 `options.reasoningEffort()` 传入模型请求；默认路由不出现在系统提示中。进程外 Claude/Codex/ACP 不暴露或接受新参数，Plugins 设置页不纳入 Java 服务端任务。
+
+Acceptance criteria：[运行时切换 HostSettings] → [下一次进程内委派使用新默认模型]；[显式覆盖] → [使用目标路由完整凭据]；[错误/歧义路由] → [参数错误且子 Agent 未启动]；[仅 effort] → [默认模型与规范化 effort 同时生效]。
+
+## **9.5 SDK / MCP 条件对齐**
+
+对应提交：`2501b2c24b`、`720075b06e`。仅在 Java 对外协议确有对应字段时纳入：
+
+1. **`mcpStartupTimeoutMs`（延期）**：Java SDK server 当前没有对应的 initialize 处理链与首次连接等待集合，单独增加字段不会形成真实能力，本轮不实施。
+2. **独立 server 配置行（已固化现有形态）**：Java 继续使用 `harness.extensions.mcp.servers` 的 `List<McpServer>` 独立配置行，不增加平行 `servers` 字典或合并层。按列表顺序逐个连接；同名替换先回收旧工具与 client；工厂、连接或工具注册失败记录错误且不影响后续 server，部分注册失败回滚已注册工具并断开 client；应用关闭统一 `disconnectAll` 回收工具和连接。
+
+Acceptance criteria：[多 server 含部分失败] → [顺序调用且其余 server 正常注册]；[同名替换] → [旧工具不可见且旧 client 已断开]；[注册中途失败] → [无残留工具或连接状态]；[ContextClosedEvent] → [全部工具 disposer 与 client 回收]。
+
+## **9.6 专项评估与暂不纳入**
+
+1. **根工具注册表**：`tool-registry-roots` 将执行器改为根注册表并引入 `INVALID_TOOL_COMPOSITION`、`TOOL_REGISTRY_UNAVAILABLE`。Java 虽有 `ToolRegistry`，但接口与 Cordis 根/作用域模型不同，须专项设计，不做包名和 API 的机械替换。
+2. **time-context 记录**：上游为持久化的 `source.kind=time-context` 用户消息增加 `<system-reminder>` 外框；Java 当前由 `TimeContextInjector` 注入系统提示，无对应持久化记录，不直接迁移。未来若持久化该消息，读取方按 `source.kind` 识别并兼容旧记录。
+3. **workspace-changes**：Java 未实现对应改动快照组件，`timeoutMs 30000→3000` 暂不纳入。
+4. **后续独立提案**：侧会话、云 ASR/TTS、实验 IM 涉及权限、隐私、计费或独立产品面，不标记为已同步。
+5. **继续排除**：Client/Desktop/Forge/React iframe、原生 CUA、Node bundle、纯版本/锁文件/生成快照、CI、test-only 与无行为重构。
+
 ---
 
 ## 附：v0.2.3 能力清单与版本范围汇总
@@ -703,7 +779,7 @@ P0 已落地：通用账号契约、评估目录、三个服务端取号 Provide
 | 7 | AI 可发现性文档 | §5.7 | `llms.txt`、`AGENTS.md`、ai-discoverability.md |
 | 8 | 统一错误码与 HarnessError | §8.1 | 真实错误码落结果、Shell/FS/Web/Terminal 分类码 |
 | 9 | Subagent 名称寻址 | §8.2 | 名称/路径寻址、catalog v3、中断默认关闭 |
-| 10 | Office 能力工具化 | §8.3 | `office_render`/`office_convert`/`office_recalculate` |
+| 10 | Office 能力工具化 | §8.3 / §9.2 | 当前为 `document_render`/`document_convert`/`document_recalculate`；旧 `office_*` 仅用于历史事件 |
 | 11 | Web 计费与凭据来源 | §8.4 | `searchBilling`/`fetchBilling`、有序凭据 |
 | 12 | Worktree 归档清理 | §8.5 | `plugin:worktree/created`、干净树清理、分支保留 |
 | 13 | 运行时上下文提醒 | §8.6 | `<system-reminder>` 包装、快照/清空语义 |
@@ -720,7 +796,13 @@ P0 已落地：通用账号契约、评估目录、三个服务端取号 Provide
 | 24 | 技能、推荐与 Action 卡片 | §8.19 | Office 单技能、upstream-skills 行、推荐 bundle 退役、action-card 块 |
 | 25 | 系统提示与上下文章节 | §8.20 | 章节累计与来源通知合并 |
 | 26 | 连接器插件与账号套件 | §8.21 | 账号契约/状态机/加密缓存、feishu/wecom/dingtalk Provider、插件注册桥 |
+| 27 | Session 存储与生命周期 | §9.1 | 事件行存储已满足；派生视图、冷归档、恢复与锁库保护待评审 |
+| 28 | Document 工具与参数错误 | §9.2 | `document_*`、历史事件兼容与 `INVALID_TOOL_ARGUMENTS` 已实施；`apply_patch` 延期 |
+| 29 | 恢复可靠性 | §9.3 | inbox claim、fork 与持久化屏障已实施；模型切换压力检查、headless preset 延期 |
+| 30 | Subagent 模型配置 | §9.4 | 进程内实时默认模型、显式路由与 effort 已实施；进程外覆盖不纳入 |
+| 31 | SDK / MCP 增量 | §9.5 | 独立 server 列表与生命周期已固化；`mcpStartupTimeoutMs` 延期 |
+| 32 | 根注册表与 time-context | §9.6 | 专项评估，不做机械移植 |
 
-> **参考源对齐基线**：v0.2.3 对应参考源 tag `dsh-v0.2.3-alpha.2`；§8.1–§8.12 覆盖至 `v0.2.2-rc.2`，§8.13–§8.21 覆盖 `v0.2.2-rc.3`~`v0.2.3-alpha.2`。参考源 0.2.3 另有大量新增包（会话 SQLite 持久化、Forge/GitLab、CUA Windows、Timeline、desktop-publisher 等）因无 Java 对应体系未纳入，见 §8.13。
+> **参考源对齐基线**：迭代二实现对应 `dsh-v0.2.3-alpha.2`；§8.1–§8.12 覆盖至 `v0.2.2-rc.2`，§8.13–§8.21 覆盖 `v0.2.2-rc.3`~`v0.2.3-alpha.2`。迭代三已同步 `dsh-v0.2.3-alpha.3`（`841f76d3c5`），§9 中标注“已实施/已固化”的项目属于本轮验收结论；存储专项、`apply_patch`、headless preset、模型切换压力检查、根注册表与 MCP 启动等待等延期项不改变其未完成状态。
 >
 > **与 v0.2.2 修订记录的关系**：v0.2.2 修订期曾下线移动设备配对（原 `DevicePairRequest`/`DevicePairResult` 命名、`InMemoryDeviceRepository`、无开关控制）；v0.2.3 重构回归后 DTO 统一 `*DTO` 后缀、聚合建模（`DeviceCredentialAggregate`）、新增移动访问开关与单元测试。

@@ -203,6 +203,11 @@ public class SessionLog {
         nextSeq = restored.isEmpty() ? 0 : restored.get(restored.size() - 1).seq() + 1;
     }
 
+    /** 等待调用前已提交的持久化写入；纯内存日志无需屏障。 */
+    public void awaitPersistence() {
+        // no-op
+    }
+
     // ── Surface projection (deriveMessages, requestHeader, requestContext) ──
 
     /**

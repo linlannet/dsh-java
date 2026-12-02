@@ -18,14 +18,14 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * office_recalculate 通过重新保存表格触发公式重算。
+ * document_recalculate 通过重新保存表格触发公式重算。
  *
  * <p>调用流程：校验表格扩展名 → 转换到 xlsx 临时目录 → 返回重算后文件。</p>
- * <p>示例：{@code office_recalculate(path="budget.xlsx")}。</p>
+ * <p>示例：{@code document_recalculate(path="budget.xlsx")}。</p>
  */
 public final class OfficeRecalculateTool implements ToolDefinition {
 
-    private static final String NAME = "office_recalculate";
+    private static final String NAME = "document_recalculate";
     private static final Set<String> SPREADSHEET_EXTENSIONS = Set.of("xlsx", "xls", "ods");
     private static final String RECALCULATED_DIR = "recalculated";
 
@@ -78,7 +78,7 @@ public final class OfficeRecalculateTool implements ToolDefinition {
             String extension = OfficeToolSupport.extension(path).toLowerCase(Locale.ROOT);
             if (!SPREADSHEET_EXTENSIONS.contains(extension)) {
                 throw new OfficeKitError(OfficeKitError.UNSUPPORTED_FORMAT,
-                        "office_recalculate supports xlsx/xls/ods: " + path, null);
+                        "document_recalculate supports xlsx/xls/ods: " + path, null);
             }
             String baseDir = OfficeToolSupport.optionalString(argMap, "output_dir");
             String outputDir = OfficeToolSupport.resolveOutputDir(

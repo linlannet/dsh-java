@@ -7,6 +7,7 @@ import net.linlan.dsh.domain.model.entity.Message;
 import net.linlan.dsh.domain.session.event.model.entity.SessionEvent;
 import net.linlan.dsh.domain.session.event.model.entity.SessionLog;
 import net.linlan.dsh.domain.session.event.model.valobj.InboxSplicedPayload;
+import net.linlan.dsh.domain.session.event.model.valobj.TurnEndReason;
 import net.linlan.dsh.domain.session.event.service.SessionEventFactory;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,9 @@ public final class Inbox {
     private final InboxNotificationPublisher notifications;
     private final List<Message> nextTurn = new ArrayList<>();
     private final List<Message> nextStep = new ArrayList<>();
+    private final List<Message> pendingClaim = new ArrayList<>();
+    private final List<Message> interruptedClaim = new ArrayList<>();
+    private boolean claimDiscarded;
 
     /**
      * 构造Inbox领域对象。
@@ -43,12 +47,17 @@ public final class Inbox {
         List<SessionEvent> events = session.events();
         for (int i = seedLength; i < events.size(); i++) {
             SessionEvent event = events.get(i);
-            if (!(event instanceof SessionEvent.AgentInboxSpliced spliced)) continue;
             try {
-                apply(spliced.data());
+                if (event instanceof SessionEvent.AgentInboxSpliced spliced) {
+                    apply(spliced.data());
+                } else if (event instanceof SessionEvent.StepStart) {
+                    settleStep();
+                } else if (event instanceof SessionEvent.TurnEnd ended) {
+                    settleTurn(ended.reason());
+                }
             } catch (RuntimeException e) {
                 throw new IllegalStateException(
-                        "invalid persisted inbox splice at session seq " + event.seq(), e);
+                        "invalid persisted inbox event at session seq " + event.seq(), e);
             }
         }
     }
@@ -77,11 +86,32 @@ public final class Inbox {
         return !nextTurn.isEmpty() || !nextStep.isEmpty();
     }
 
+    /** 将未进入 step 的 claim 按原顺序归还 next-turn 队首，重复调用不会重复插入。 */
+    public void returnClaims() {
+        if (!claimDiscarded) returnClaim(pendingClaim);
+    }
+
+    /** 恢复 Interrupted turn 留下的 claim；其他终态不产生可恢复 claim。 */
+    public void restoreInterrupted() {
+        returnClaim(interruptedClaim);
+    }
+
+    /** step/start 已提交，当前 claim 不再属于未打开的 step。 */
+    public void stepStarted() {
+        settleStep();
+    }
+
+    /** turn/end 已提交，按终态结算 claim 投影。 */
+    public void turnEnded(TurnEndReason reason) {
+        settleTurn(reason);
+    }
+
     /**
      * 处理clear。
      * @return 领域处理结果。
      */
     public void clear() {
+        claimDiscarded = true;
         splice(InboxTarget.NEXT_STEP, 0, nextStep.size(), List.of());
         splice(InboxTarget.NEXT_TURN, 0, nextTurn.size(), List.of());
     }
@@ -93,6 +123,7 @@ public final class Inbox {
      * @return 领域处理结果。
      */
     public List<Message> claim(InboxTarget target, int turn) {
+        claimDiscarded = false;
         List<Message> claimed = new ArrayList<>(mutate(InboxTarget.NEXT_STEP, 0, nextStep.size(), List.of(), false));
         if (target == InboxTarget.NEXT_TURN) {
             claimed.addAll(mutate(InboxTarget.NEXT_TURN, 0, 1, List.of(), false));
@@ -163,6 +194,44 @@ public final class Inbox {
     }
 
     // ── Internal ──────────────────────────────────────────────────
+
+    private void returnClaim(List<Message> claim) {
+        if (claim.isEmpty()) return;
+        java.util.Set<String> queued = new java.util.HashSet<>();
+        nextTurn.forEach(message -> queued.add(message.id()));
+        nextStep.forEach(message -> queued.add(message.id()));
+        List<Message> restored = claim.stream()
+                .filter(message -> !queued.contains(message.id()))
+                .toList();
+        if (!restored.isEmpty()) {
+            splice(InboxTarget.NEXT_TURN, 0, 0, restored);
+        }
+    }
+
+    private void settleStep() {
+        pendingClaim.clear();
+    }
+
+    private void settleTurn(TurnEndReason reason) {
+        interruptedClaim.clear();
+        if (reason instanceof TurnEndReason.Interrupted) {
+            interruptedClaim.addAll(pendingClaim);
+        }
+        pendingClaim.clear();
+    }
+
+    private void recordRemoved(List<Message> removed, List<Message> inserted, String outcome) {
+        if (removed.isEmpty()) return;
+        if (!"canceled".equals(outcome)) {
+            pendingClaim.addAll(removed);
+            return;
+        }
+        java.util.Set<String> discarded = new java.util.HashSet<>();
+        removed.forEach(message -> discarded.add(message.id()));
+        inserted.forEach(message -> discarded.remove(message.id()));
+        pendingClaim.removeIf(message -> discarded.contains(message.id()));
+        interruptedClaim.removeIf(message -> discarded.contains(message.id()));
+    }
 
     /**
      * 列出For。
@@ -237,6 +306,7 @@ public final class Inbox {
         for (int i = inserted.size() - 1; i >= 0; i--) {
             inbox.add(actualStart, inserted.get(i));
         }
+        recordRemoved(removed, inserted, outcome);
 
         // Publish notifications
         if (discardRemoved) {
@@ -274,6 +344,7 @@ public final class Inbox {
         for (int i = inserted.size() - 1; i >= 0; i--) {
             inbox.add(data.start(), inserted.get(i));
         }
+        recordRemoved(removed, inserted, data.outcome());
         return removed;
     }
 

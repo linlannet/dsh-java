@@ -1,7 +1,7 @@
 # 0.2.3 错误码总表与迁移映射
 
 > 适用范围：`dsh-java` 全部工具与子系统错误。实现基线为 `HarnessError` + `ToolExecutionResult.error={name, code}`。
-> 本文是 0.2.3 迭代二的码表基线（参考源对齐至 `dsh-v0.2.3-alpha.2`），新增错误码必须先更新本表。
+> 本文覆盖 0.2.3 迭代二及 alpha.3 本轮已实施码（参考源对齐至 `dsh-v0.2.3-alpha.3`），新增错误码必须先更新本表。§5 仅记录仍未接入的延期码，不计入当前实现。
 
 ## 1. 命名契约
 
@@ -248,6 +248,16 @@
 | `DINGTALK_TOKEN_FETCH_FAILED` | 钉钉取号网络/响应解码失败（网络与 5xx 可重试） |
 | `DINGTALK_TOKEN_REJECTED` | 钉钉返回非零 code 或缺少 accessToken（4xx 不可重试、5xx/429 可重试） |
 
+### 3.23 LLM 工具参数（`LlmErrorCodes` / `ToolArgsError`）
+
+| code | 触发场景与边界 | 默认 normal 重试 |
+| --- | --- | --- |
+| `INVALID_TOOL_ARGUMENTS` | DeepSeek/Anthropic 完整工具 arguments 不是合法 JSON object，包括非法 JSON、数组、`null` 和标量；不进入 `ToolCallExecutor`，多个非法调用保留首个错误 | 是 |
+| `INVALID_ARGS` | arguments 已是合法 JSON object，但缺少具体工具字段或违反工具参数约束；由工具体系返回 | 否 |
+| `MALFORMED_RESPONSE` | SSE/协议等其他响应解析失败，不再覆盖完整工具 arguments 非 object 的场景 | 保持既有策略 |
+
+显式 `retryableCodes` 不被默认列表改写；Provider 原生错误、`MaxTokens` 和 `CONTENT_REFUSED` 仍按各自既有优先级处理。
+
 ## 4. 旧 → 新映射
 
 | 旧 | 新 | 范围 | 说明 |
@@ -264,12 +274,21 @@
 | Hook 失败 `name=HOOK_BLOCKED` | `HookError` / `HOOK_BLOCKED` | 工具管线 | name 与 code 分离 |
 | Web 抓取返回成功文本 `Fetch error: ...` | `WebFetchError(WEB_FETCH_*)` | 本地抓取 | 失败不再伪装为成功结果 |
 | `MALFORMED_RESPONSE`（内容拒答） | `CONTENT_REFUSED` | DeepSeek 流式响应 | 拒答与其他解析失败区分 |
+| `MALFORMED_RESPONSE`（完整工具参数非 JSON object） | `INVALID_TOOL_ARGUMENTS` | DeepSeek/Anthropic 工具参数 | 合法 object 的字段错误仍为 `INVALID_ARGS` |
 | `list_agents` 裸数组 | `{capacity, agents}` | Subagent 列表 | 结构破坏性变更，编译期暴露 |
 | `create_worktree` 工具 | 删除，由 `enter_worktree` 承载 | 工作树 | 提示词与工具 schema 同步 |
 | `working_directory` 工具 / 子代理 `cwd` | 删除 | 工作树 | 目录移动仅宿主可操作 |
 | 图片无体积上限 | `imageTargetBytes` + 编码后硬上限 | 图片输入 | 超限压降或失败 |
 
-## 5. 约束
+## 5. alpha.3 待接入码（当前未实现）
+
+| code | 上游语义 | Java 状态与入口 |
+| --- | --- | --- |
+| `SESSION_STORAGE_LOCKED` | SQLite 超过 busy 超时仍被活跃进程持有；任何平台均不得替换锁库 | 待评审，见 spec §9.1 / tasks §12.2 |
+| `INVALID_TOOL_COMPOSITION` | 引入或读取冲突的根工具注册表 | 仅根注册表专项评估，见 spec §9.6 / tasks §12.7 |
+| `TOOL_REGISTRY_UNAVAILABLE` | 没有可用根工具注册表；上游替代 `TOOL_EXECUTOR_UNAVAILABLE` | 仅根注册表专项评估，当前不改名 |
+
+## 6. 约束
 
 1. 新增子系统错误必须继承 `HarnessError`，错误码以常量形式定义在错误类上。
 2. 新增参数校验必须抛 `ToolArgsError`，不得新增 `MISSING_PARAM`、`BAD_ARGS` 等同类码。

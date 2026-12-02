@@ -2,7 +2,7 @@
 
 > 版本：`v0.2.3` | 主线：移动端接入（移动设备访问开关 + 设备配对重构回归 + 微信小程序登录） | 基线：v0.2.2
 >
-> 本方案将 `spec.md` 的 §5.1–§5.7 能力领域、§8 参考源平台能力对齐与 §6 数据约束转化为分层落位、接口清单与实现细节。 **不新增 Maven 模块、不新增第三方依赖、不新增数据库表。**
+> 本方案将 `spec.md` 的 §5.1–§5.7 能力领域、§8 参考源平台能力对齐与 §6 数据约束转化为分层落位、接口清单与实现细节。 **不新增 Maven 模块、不新增第三方依赖、不新增数据库表。** 第四章记录 alpha.3 待评审增量，未批准前沿用同一边界。
 
 ---
 
@@ -207,7 +207,7 @@ DOM <- REPO
 
 ## 3.1 适用性判定与总体策略
 
-参考源最新发布 tag 为 `dsh-v0.2.3-alpha.2`（2026-11-22）。对齐范围取 `v0.2.2-alpha.3` ~ `v0.2.3-alpha.1` 的 82 条升级项，按"Java 服务端是否存在对应体系"筛分为纳入、部分纳入与不纳入三组。
+迭代二的参考源基线为 `dsh-v0.2.3-alpha.2`（2026-11-22）。对齐范围取 `v0.2.2-alpha.3` ~ `v0.2.3-alpha.1` 的 82 条升级项，按"Java 服务端是否存在对应体系"筛分为纳入、部分纳入与不纳入三组；`dsh-v0.2.3-alpha.3` 增量见第四章。
 
 | 组 | 升级项 | 处理 |
 | --- | --- | --- |
@@ -305,9 +305,9 @@ HarnessError <|-- OfficeKitError
 
 | 工具 | 职责 | 复用 |
 | --- | --- | --- |
-| `office_render` | 文档渲染为可预览产物 | `OfficeToPdfService` / `LibreOfficeConverter` |
-| `office_convert` | 格式转换（docx/pptx/xlsx → PDF 等） | 同上 |
-| `office_recalculate` | 表格重算 | 既有文档转换端口扩展 |
+| `document_render`（迭代二原名 `office_render`） | 文档渲染为可预览产物 | `OfficeToPdfService` / `LibreOfficeConverter` |
+| `document_convert`（迭代二原名 `office_convert`） | 格式转换（docx/pptx/xlsx → PDF 等） | 同上 |
+| `document_recalculate`（迭代二原名 `office_recalculate`） | 表格重算 | 既有文档转换端口扩展 |
 
 - **技能收敛**：`OfficeSkill` 只保留 `office` 路由与 `office-docx/pptx/xlsx` 三个编写技能，删除 `office-render`、`office-recalculate`、`office-export-pdf` 技能动作。
 - **配置**：新增 `dsh.office.output-directory`（默认 `$DSH_HOME/office-kit/outputs`）、`output-retention-ms`、`max-output-store-bytes`；删除 `skill-office.node/cli` 与 `DSH_BUNDLED_OFFICE_*`。
@@ -522,3 +522,75 @@ Java 侧不复用 Node CLI，按“官方 REST/协议优先、无法替代则不
 | 搜索提供方路由切换 | 低 | 配置开关回退；按模型判定，默认行为保持 |
 
 **回滚**：所有能力按配置开关可回退（`dsh.office.enabled`、`dsh.worktree.retain-on-archive`、`dsh.web.search-billing`、`dsh.webserver.auth-default`、`dsh.connector.<name>.enabled`），回滚不需要数据库变更。
+
+---
+
+# 四、参考源 alpha.3 增量设计（迭代三，本轮无表变更已实施）
+
+## 4.1 适用性判定与实施边界
+
+同步范围为 `4b399c39a6..841f76d3c5`（`dsh-v0.2.3-alpha.2` → `dsh-v0.2.3-alpha.3`）。本章记录 Java 实际落地设计；延期能力只保留边界，不计入实现结论。
+
+| 上游能力 | Java 落地状态 | 设计处理 |
+| --- | --- | --- |
+| SQLite 每事件一行 | 已满足 | 保留 `SqliteSessionEventStore` / `harness_session_event_log` 行式存储 |
+| `office_*` → `document_*` | 已实施 | 仅迁移模型可见名称与技能文本，保留 Java 包名、`Office*` 类名和 `office` 技能 |
+| 非法工具参数与安全重试 | 已实施 | 适配器校验完整 arguments，运行时暂存失败尝试的工具 chunk |
+| Inbox 恢复与持久化屏障 | 已实施 | 复用既有事件投影和单线程 writer，不新增事件或表 |
+| Subagent 默认/显式模型 | 已实施（仅进程内） | 实时 HostSettings 默认路由，显式路由精确查询并重建 options |
+| SDK / MCP 启动配置 | 部分固化 | 保留独立 server 列表并补齐回收；不增加无行为支撑的启动等待字段 |
+| 根工具注册表 | 延期 | 已有轻量 `ToolRegistry`，不机械替换为 Cordis 根/作用域模型 |
+| time-context 持久化消息 | 不适用 | Java 由 `TimeContextInjector` 注入系统提示，无对应记录 |
+
+“不新增 Maven 模块、第三方依赖和数据库表”的边界继续有效。`apply_patch`、派生/冷归档表、物理损坏恢复、锁库保护、headless preset 注册表、模型切换压力检查和 `mcpStartupTimeoutMs` 均为后续专项。
+
+## 4.2 Session 存储增量（延期）
+
+现有事件行布局无需迁移。派生视图、冷归档/压缩、不可读文件的 `replace|report`、`SESSION_STORAGE_LOCKED` 与迁移回滚不在本轮实施；未来若确有需要，须先单独评审数据约束、双库迁移、写租约/恢复竞态和备份回滚，再修改 DDL。上游 schema 1→3 不作为 Java 目标版本。
+
+## 4.3 工具与错误契约
+
+### 4.3.1 Document 名称与历史事件
+
+| 原模型可见名称 | 当前名称 | 落位 |
+| --- | --- | --- |
+| `office_render` | `document_render` | `OfficeRenderTool`、技能正文与测试 |
+| `office_convert` | `document_convert` | `OfficeConvertTool`、技能正文与测试 |
+| `office_recalculate` | `document_recalculate` | `OfficeRecalculateTool`、技能正文与测试 |
+
+`ToolOfficeRegistrar` 和 `SkillTool` 继续按需注册；不保留旧名称的运行时别名。历史 `office_*` 仅是事件数据，JSONL 等事件存储反序列化后经 `SessionLog.deriveMessages()` 原样派生为调用/结果消息，不进入工具 dispatch。仓库没有生产 `tool-office` 配置行，故不新增 `tool-document` 配置键。
+
+### 4.3.2 参数错误与单次尝试缓冲
+
+1. DeepSeek/Anthropic 复用现有 Jackson `ObjectMapper`，在完整工具块结束时要求 arguments 为 JSON object；非法 JSON、数组、`null` 和标量形成 `INVALID_TOOL_ARGUMENTS`，多个错误保留首个。
+2. 合法 object 继续进入工具体系，缺字段等仍由 `ToolArgsError/INVALID_ARGS` 处理。Provider 原生错误、`MaxTokens`、SSE `MALFORMED_RESPONSE` 和 `CONTENT_REFUSED` 的分类与优先级不变。
+3. `DEFAULT_RETRYABLE_CODES` 加入 `INVALID_TOOL_ARGUMENTS`；自定义 `retryableCodes` 不合并、不改写。
+4. `InMemoryLlmRuntimePort` 从单次尝试的首个工具块开始暂存后续 chunk：成功终态按序释放；可重试失败丢弃该失败尝试并重试；非重试失败按序释放。正文已发布时不得为重试再次发布相同正文，纯文本仍实时流式输出。
+
+## 4.4 恢复、Subagent 模型与 MCP
+
+### 4.4.1 Claim 状态与持久化顺序
+
+1. `claim` 通过 inbox splice 删除队列消息并形成 pending；`step/start` 与 claimed `user/message` 作为同一批次追加后结算 pending。
+2. 未进入 step 的 pending 在失败/取消等收尾阶段按消息 ID 幂等归还，保持原顺序；顺序固定为“归还未结算 claim → 写 `turn/end` → 更新投影 → 发通知”。显式 `clear()` 不进入归还集合。
+3. resume 仅检查 `seedLength` 后的 live suffix，悬空 turn 幂等追加 Interrupted closer，再创建 Inbox 并恢复 interrupted claim。fork 的父前缀不补 closer，因此父 claim 不复活，子 live claim 可独立恢复。
+4. `SessionLog.awaitPersistence()` 默认为空操作；`PersistingSessionLog` 通过同一单线程 writer 提交屏障，等待此前写入并传播已发生的写失败。首个模型请求前及失败归还收尾后调用，普通 assistant chunk 仍异步写入；屏障失败停止后续模型/工具副作用。
+
+### 4.4.2 进程内 Subagent 路由
+
+优先级固定为“显式路由 > 实时 `SubagentModelResolver` 默认模型 > 父 options”，仅 effort 也先解析默认模型；无父配置和 resolver 时保留 provider 默认 options supplier。显式 `provider + model` 经 `IModelSettingQueryService.queryAll()` 精确匹配唯一 enabled 项，未知、禁用、不完整和歧义均在启动前返回 `INVALID_ARGS`。
+
+显式路由重建完整 `AgentOptions`，包括 channel/provider/model/baseUrl/apiKey/protocol，禁止跨路由复用父凭据；未给 effort 时清空继承值。`ReactLoopAgent.buildRequest()` 使用 `options.reasoningEffort()`。进程外 provider 不暴露或接受这些参数，默认路由也不进入系统提示。
+
+### 4.4.3 MCP 生命周期
+
+`HarnessExtensionsProperties.Mcp.servers` 继续表示独立 `List<McpServer>` 配置行，无字典合并层。`McpBootstrap.connectAll` 顺序调用 `connectAndRegister`：同名替换先执行旧 disposer 并断开旧 client；client 工厂创建也纳入失败隔离；所有工具注册成功后才发布 client/disposer 状态。注册中途失败逐个回收本次已注册工具并断开 client，随后继续后续 server。`McpBootstrapConfig` 在 `ContextClosedEvent` 调用 `disconnectAll`。不修改 `InitializeParams`，不增加 `mcpStartupTimeoutMs`。
+
+## 4.5 验证策略与范围
+
+- Document/参数：工具目录与旧 Session 回放；DeepSeek、Anthropic、默认/自定义重试、失败 chunk 隔离和工具错误边界。
+- 恢复：claim 归还顺序与幂等、崩溃恢复、父 Session fork、失败收尾顺序和持久化屏障写失败传播。
+- Subagent：默认继承、显式覆盖、仅 effort、运行时切换、错误路由不启动 provider、默认路由不进入提示。
+- MCP：多 server 顺序、工厂/连接部分失败、同名替换、注册回滚、工具 disposer 和应用关闭回收。
+- Session 级验收：真实 JSONL 事件存储读取旧 `office_*`，新会话仅暴露 `document_*`；中断 claim 恢复后输入仅一次；HostSettings 切换后的连续委派使用新模型。
+- 延期项不执行虚假验收：存储专项、`apply_patch`、headless preset、模型切换压力检查、根注册表和 MCP 启动等待仍待各自实施。

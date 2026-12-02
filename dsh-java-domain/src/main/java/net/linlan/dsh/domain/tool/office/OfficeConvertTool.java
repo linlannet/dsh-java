@@ -17,14 +17,14 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * office_convert 将 Office 文档转换为指定格式。
+ * document_convert 将 Office 文档转换为指定格式。
  *
  * <p>调用流程：校验输入与目标格式 → 调用转换端口 → 记录输出工件。</p>
- * <p>示例：{@code office_convert(path="deck.pptx", format="pdf")}。</p>
+ * <p>示例：{@code document_convert(path="deck.pptx", format="pdf")}。</p>
  */
 public final class OfficeConvertTool implements ToolDefinition {
 
-    private static final String NAME = "office_convert";
+    private static final String NAME = "document_convert";
     private static final Set<String> TARGET_FORMATS = Set.of(
             "pdf", "docx", "doc", "xlsx", "xls", "pptx", "ppt", "odt", "ods", "odp");
 

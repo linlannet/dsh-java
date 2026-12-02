@@ -434,18 +434,14 @@ public class ReactLoopAgent implements AgentRun {
                 if (running.step() >= MAX_STEPS_PER_TURN) {
                     continuationRequested = false;
                     log.warn("[turn] ⚠ Agent={} Turn#{} 达到单轮步数上限 {}，强制结束", id, turn, MAX_STEPS_PER_TURN);
-                    session.append(SessionEventFactory.turnEnd(
-                            new TurnEndReason.Error("max steps per turn exceeded", "MAX_STEPS")));
-                    dispatchTurnEvent(turn, "turn/end", Map.of("reason", "max_steps"));
-                    return false;
+                    return finishTurn(turn,
+                            new TurnEndReason.Error("max steps per turn exceeded", "MAX_STEPS"),
+                            "max_steps", false);
                 }
                 if (running.abort().get()) {
                     continuationRequested = false;
                     log.info("[turn] ⚠ Agent={} Turn#{} 检测到取消信号，中止 turn", id, turn);
-                    session.append(SessionEventFactory.turnEnd(
-                            new TurnEndReason.Aborted("aborted")));
-                    dispatchTurnEvent(turn, "turn/end", Map.of("reason", "aborted"));
-                    return false;
+                    return finishTurn(turn, new TurnEndReason.Aborted("aborted"), "aborted", false);
                 }
 
                 // 步骤前：抢占输入箱消息（仅 turn 的第一步需要）
@@ -468,13 +464,16 @@ public class ReactLoopAgent implements AgentRun {
                 running = new Phase.Running(running.abort(), turn, step, running.wakeRequested());
                 synchronized (this) { phase = running; }
 
-                // 步骤开始
-                session.append(SessionEventFactory.stepStart(turn, step));
-                dispatchStepEvent(turn, step, "step/start", Map.of("turn", turn, "step", step));
-
-                // 追加从 inbox 抢占到的用户消息
+                // step/start 与 claimed user/message 作为同一持久化批次提交。
+                List<SessionEvent> stepEvents = new ArrayList<>();
+                stepEvents.add(SessionEventFactory.stepStart(turn, step));
                 for (Message msg : claimed) {
-                    session.append(SessionEventFactory.userMessage(turn, step, msg));
+                    stepEvents.add(SessionEventFactory.userMessage(turn, step, msg));
+                }
+                session.appendBatch(stepEvents);
+                inbox.stepStarted();
+                dispatchStepEvent(turn, step, "step/start", Map.of("turn", turn, "step", step));
+                for (Message msg : claimed) {
                     dispatchStepEvent(turn, step, "user/message", msg);
                 }
 
@@ -496,16 +495,12 @@ public class ReactLoopAgent implements AgentRun {
                 if (stepResult instanceof TurnEndReason.Completed) {
                     continuationRequested = false;
                     log.info("[turn] ◀ Agent={} Turn#{} Step#{} 完成（模型无需更多工具调用）", id, turn, step);
-                    session.append(SessionEventFactory.turnEnd(new TurnEndReason.Completed()));
-                    dispatchTurnEvent(turn, "turn/end", Map.of("reason", "completed"));
-                    return true;
+                    return finishTurn(turn, new TurnEndReason.Completed(), "completed", true);
                 } else if (stepResult instanceof TurnEndReason.MaxTokens) {
                     // 模型输出因 token 上限截断时，自动发起一次受控续写。
                     if (++tokenContinuations > MAX_TOKEN_CONTINUATIONS) {
                         log.warn("[turn] ⚠ Agent={} Turn#{} MaxTokens 续写次数超限({}/{})，结束 turn", id, turn, tokenContinuations - 1, MAX_TOKEN_CONTINUATIONS);
-                        session.append(SessionEventFactory.turnEnd(new TurnEndReason.MaxTokens()));
-                        dispatchTurnEvent(turn, "turn/end", Map.of("reason", "max_tokens"));
-                        return true;
+                        return finishTurn(turn, new TurnEndReason.MaxTokens(), "max_tokens", true);
                     }
                     log.info("[turn] ↻ Agent={} Turn#{} Step#{} 输出被 token 上限截断，发起第 {}/{} 次受控续写", id, turn, step, tokenContinuations, MAX_TOKEN_CONTINUATIONS);
                     continuationRequested = true;
@@ -513,39 +508,40 @@ public class ReactLoopAgent implements AgentRun {
                 } else if (stepResult instanceof TurnEndReason.Blocked) {
                     continuationRequested = false;
                     log.warn("[turn] ⚠ Agent={} Turn#{} Step#{} 被阻塞（Blocked）", id, turn, step);
-                    session.append(SessionEventFactory.turnEnd(new TurnEndReason.Blocked()));
-                    dispatchTurnEvent(turn, "turn/end", Map.of("reason", "blocked"));
-                    return false;
+                    return finishTurn(turn, new TurnEndReason.Blocked(), "blocked", false);
                 } else if (stepResult instanceof TurnEndReason.Aborted) {
                     continuationRequested = false;
                     log.info("[turn] ⚠ Agent={} Turn#{} Step#{} 被中止（Aborted）", id, turn, step);
-                    session.append(SessionEventFactory.turnEnd(stepResult));
-                    dispatchTurnEvent(turn, "turn/end", Map.of("reason", "aborted"));
-                    return false;
+                    return finishTurn(turn, stepResult, "aborted", false);
                 } else if (stepResult instanceof TurnEndReason.Error) {
                     continuationRequested = false;
                     log.error("[turn] ✗ Agent={} Turn#{} Step#{} 执行出错：{}", id, turn, step, ((TurnEndReason.Error) stepResult).message());
-                    session.append(SessionEventFactory.turnEnd(stepResult));
-                    dispatchTurnEvent(turn, "turn/end", Map.of("reason", "error"));
-                    return false;
+                    return finishTurn(turn, stepResult, "error", false);
                 }
             }
 
             continuationRequested = false;
             // 当前 turn 在没有工具调用的情况下完成
             log.info("[turn] ◀ Agent={} Turn#{} 自然完成（inbox 无更多待处理消息）", id, turn);
-            session.append(SessionEventFactory.turnEnd(new TurnEndReason.Completed()));
-            dispatchTurnEvent(turn, "turn/end", Map.of("reason", "completed"));
-            return true;
+            return finishTurn(turn, new TurnEndReason.Completed(), "completed", true);
 
         } catch (Exception e) {
             continuationRequested = false;
             log.error("[turn] ✗ Agent={} Turn#{} 发生未捕获异常：{}", id, turn, e.getMessage(), e);
-            session.append(SessionEventFactory.turnEnd(
-                    new TurnEndReason.Error(e.getMessage() != null ? e.getMessage() : e.toString(), "UNKNOWN")));
-            dispatchTurnEvent(turn, "turn/end", Map.of("reason", "error"));
-            return false;
+            return finishTurn(turn,
+                    new TurnEndReason.Error(e.getMessage() != null ? e.getMessage() : e.toString(), "UNKNOWN"),
+                    "error", false);
         }
+    }
+
+    /** 统一 turn 收尾：归还未打开 step 的 claim，持久化屏障后再写终态并通知。 */
+    private boolean finishTurn(long turn, TurnEndReason reason, String eventReason, boolean continueDriver) {
+        inbox.returnClaims();
+        session.awaitPersistence();
+        session.append(SessionEventFactory.turnEnd(reason));
+        inbox.turnEnded(reason);
+        dispatchTurnEvent(turn, "turn/end", Map.of("reason", eventReason));
+        return continueDriver;
     }
 
     private void runCompaction() {
@@ -603,6 +599,9 @@ public class ReactLoopAgent implements AgentRun {
                 dispatchStepEvent(turn, step, "request/header",
                         Map.of("provider", options.provider(), "model", options.model()));
             }
+
+            // 首个模型请求前确保 step 批次、claim 归还及请求上下文已落库。
+            session.awaitPersistence();
 
             // 检查点：LLM 请求前写入上下文快照
             if (checkpointStrategy != null) {
@@ -889,7 +888,7 @@ public class ReactLoopAgent implements AgentRun {
         return new GenerateOptions(
                 options.provider(),
                 options.model(),
-                null,               // reasoningEffort
+                options.reasoningEffort(),
                 history,
                 assembly.system(),
                 assembly.tools(),

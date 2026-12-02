@@ -3,8 +3,10 @@ package net.linlan.dsh.domain.agent.service.run.tool;
 import net.linlan.dsh.domain.agent.contract.outbound.UserQuestionGateway;
 import net.linlan.dsh.domain.agent.model.entity.AgentOptions;
 import net.linlan.dsh.domain.agent.service.ask.AskUserTool;
+import net.linlan.dsh.domain.agent.service.subagent.SubagentModelResolver;
 import net.linlan.dsh.domain.agent.service.subagent.SubagentRegistry;
 import net.linlan.dsh.domain.agent.service.subagent.SubagentTool;
+import net.linlan.dsh.domain.runtime.setting.IModelSettingQueryService;
 import net.linlan.dsh.domain.goal.IGoalCommandService;
 import net.linlan.dsh.domain.goal.IGoalQueryService;
 import net.linlan.dsh.domain.jobs.IJobRegistryService;
@@ -86,6 +88,8 @@ public final class AgentToolCatalog {
     private final IComputerUsePort computerUsePort;
     private final IGitPort gitPort;
     private final ISessionEventStore sessionEventStore;
+    private final SubagentModelResolver subagentModelResolver;
+    private final IModelSettingQueryService modelSettingQueryService;
 
     public AgentToolCatalog(
             IShellExecutor shellExecutor,
@@ -111,7 +115,9 @@ public final class AgentToolCatalog {
             WebToolConfig webToolConfig,
             IComputerUsePort computerUsePort,
             IGitPort gitPort,
-            ISessionEventStore sessionEventStore
+            ISessionEventStore sessionEventStore,
+            SubagentModelResolver subagentModelResolver,
+            IModelSettingQueryService modelSettingQueryService
     ) {
         this.shellExecutor = shellExecutor;
         this.fsPort = fsPort;
@@ -137,6 +143,8 @@ public final class AgentToolCatalog {
         this.computerUsePort = computerUsePort;
         this.gitPort = gitPort;
         this.sessionEventStore = sessionEventStore;
+        this.subagentModelResolver = subagentModelResolver;
+        this.modelSettingQueryService = modelSettingQueryService;
     }
 
     public ToolRegistry createRegistry(AgentToolContext context, ToolRegistry sharedRegistry) {
@@ -217,7 +225,7 @@ public final class AgentToolCatalog {
             String providerName = subagentRegistry.listProviderNames().get(0);
             localRegistry.register(new SubagentTool(
                     subagentRegistry, providerName, "subagent", context.optionsSupplier(),
-                    context.sessionId()));
+                    context.sessionId(), subagentModelResolver, modelSettingQueryService));
         }
 
         return new CompositeToolRegistry(localRegistry, sharedRegistry);

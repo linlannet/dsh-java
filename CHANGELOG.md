@@ -2,7 +2,7 @@
 
 > 各版本详情见 `docs/md/release-vX.Y.Z-development-notes.md`；以下按 7 个模块记录包级功能更新。
 ## 版本号：0.2.3
-- 更新日期：2026-11-27
+- 更新日期：2026-11-27；alpha.3 增量修订：2026-12-02
 - 详情：docs/spec/0.2.3/release-v0.2.3-development-notes.md
 
 - **新增**：
@@ -15,7 +15,7 @@
     - 统一错误体系 `HarnessError`/`ToolArgsError`/`TerminalError`：CUA、浏览器、Worktree、Ralph、Hook、MCP、附件、Web 抓取与终端错误类接入；新增 `CUA_*`、`BROWSER_*`、`WORKTREE_NOT_GIT_REPO`、`RALPH_LOOP_*`、`HOOK_BLOCKED`、`MCP_RECONNECT_EXHAUSTED`、`CLEANUP_FAILED` 等码；`ToolCallExecutor.mapFailure` 在 `tool/result` 中保留 `error.name`/`error.code`，不再回落 `TOOL_ERROR`
     - `ToolExecutionResult` 新增结构化失败重载；`ToolErrorCodes` 新增 `TOOL_ERROR`、`MODEL_DOES_NOT_SUPPORT_IMAGES`
     - `WebFetchTool` 新增 `WEB_FETCH_DNS_FAILED` 等 7 个传输错误码
-    - Office 工具化：新增 `office_render`/`office_convert`/`office_recalculate`；`OfficeSkill` 收敛为 `office` 单技能（`office-docx`/`office-pptx`/`office-xlsx` 内置），格式指导按需读取
+    - Office 工具化：新增 `document_render`/`document_convert`/`document_recalculate`（alpha.3 前分别为 `office_*`）；`OfficeSkill` 收敛为 `office` 单技能（`office-docx`/`office-pptx`/`office-xlsx` 内置），格式指导按需读取
     - Worktree：新增 `WorktreeArchiveCleaner`/`WorktreeArchivePolicy`/`IWorktreeCleanupPort` 归档清理与 `plugin:worktree/created` 事件；`EnterWorktreeTool` 成为正式工具，按 `IGitPort` 创建或进入同名工作树
     - `WorkspaceWritePolicy`：写入边界跟随 Session 当前目录并拒绝写入 `.git`
     - `RuntimeContextSnapshot` 统一 `runtime-context` 快照；`SessionStatus`/`SessionReadState`/`SessionReadingRegistry` 维护运行与阅读状态
@@ -65,9 +65,18 @@
   - 插件→连接器注册桥：`dsh-java-types` 新增标记 SPI `ConnectorAccountProvider`（仅 `connectorId()`，避免 types→domain 循环依赖），`PluginContext` 新增 `registerConnectorAccount` 默认方法；`IConnectorAccountPort` 继承该标记接口，`ConnectorAccountRegistry` 新增幂等 `unregister`（移除 provider 并清状态）；`SpringPluginContext` 实现注册并在插件停止/热重载时逆序回收，`JavaPluginRuntimeManager` 注入 registry；`harness.yml` 新增 `dsh-connector-providers` preset
   - Web 控制台（`app.js`/`app.css`）适配移动访问开关与设备管理面板；连接器页仅使用服务端返回的状态与诊断
   - Web 控制台连接器从插件页拆出为「扩展 → 连接器」独立菜单，8 个连接器品牌头像改为重新设计的 SVG 线性图标（飞书/企业微信/钉钉/Notion/Linear/腾讯文档/腾讯会议 + 通用回退）
+
+  **alpha.3 无表变更增量（2026-12-02）**
+  - Document：模型可见工具名迁移为 `document_render`/`document_convert`/`document_recalculate`，保留 `office` 技能与 Java 包/类名；不双注册旧别名，历史 `office_*` 事件仍可读取且回放不重新执行工具
+  - LLM 参数与重试：新增 `INVALID_TOOL_ARGUMENTS` 并纳入默认 normal 重试；DeepSeek/Anthropic 拒绝非法 JSON 和非 object arguments，合法 object 的字段错误仍为 `INVALID_ARGS`；失败尝试的工具 chunk 被隔离，自定义重试码保持不变
+  - Session 恢复：复用既有事件实现 inbox claim 幂等归还、中断恢复和 fork 隔离；`step/start` 与 claimed 消息同批写入，关键路径增加持久化屏障，普通 assistant chunk 仍异步写入
+  - 进程内 Subagent：支持实时 HostSettings 默认模型、显式 `provider`/`model` 路由和 `reasoning_effort`；显式路由校验唯一 enabled 设置并重建完整凭据，错误路由在启动前返回 `INVALID_ARGS`
+  - MCP：固定独立 server 列表的顺序、同名替换、部分失败和关闭回收；修复 client 工厂异常中断后续 server，以及工具注册中途失败时的工具/连接泄漏
+  - 边界：未新增 Maven 模块、第三方依赖或数据库表；`apply_patch`、派生/冷归档表、损坏恢复与锁库、headless preset、模型切换压力检查、根工具注册表和 `mcpStartupTimeoutMs` 仍为后续专项
 - **破坏性变更**：
   - 未声明 `@RouteAuth` 的路由默认要求认证（可用 `harness.webserver.auth-default=anonymous` 回滚）
   - Shell/FS 参数错误统一为 `INVALID_ARGS`
+  - 新会话仅暴露 `document_*`，不再注册 `office_*` 工具别名；旧名称仅在历史 Session 事件读取中保留
   - 子代理工具不再接受 `agent_id`；移除 `create_worktree`/`working_directory`
   - `SessionStatus` 投影字段扩展
 
@@ -87,6 +96,7 @@
   | Hook 失败 `name=HOOK_BLOCKED` | `HookError` / `HOOK_BLOCKED` | 工具管线 |
   | Web 抓取返回 `Fetch error: ...` 成功文本 | `WebFetchError(WEB_FETCH_*)` | 本地抓取 |
   | `CancellationException` 归为网络错误 | `WEB_ABORTED` | Web 抓取取消 |
+  | 完整工具参数非 JSON object 时归为 `MALFORMED_RESPONSE` | `INVALID_TOOL_ARGUMENTS` | DeepSeek/Anthropic 工具参数 |
   | 无凭据/账户缺失静默失败 | `WEB_CREDENTIAL_MISSING` / `WEB_ACCOUNT_UNAVAILABLE` | Web 计费 |
 
   **参考源对齐范围（文档更新，2026-11-25）**

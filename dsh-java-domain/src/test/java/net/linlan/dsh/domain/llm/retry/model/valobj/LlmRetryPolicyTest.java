@@ -17,6 +17,7 @@ class LlmRetryPolicyTest {
         var policy = new LlmRetryPolicy();
         assertEquals(3, policy.maxAttempts());
         assertTrue(policy.retryableCodes().contains(LlmErrorCodes.RATE_LIMIT));
+        assertTrue(policy.retryableCodes().contains(LlmErrorCodes.INVALID_TOOL_ARGUMENTS));
         assertNull(policy.fallbackProvider());
     }
 

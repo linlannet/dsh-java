@@ -60,21 +60,25 @@ public final class McpBootstrap {
         if (disposers.containsKey(config.name())) {
             disconnectServer(config.name());
         }
-        IMcpClient rawClient = clientFactory.create(config);
-        IMcpClient client = new ReconnectingMcpClient(config.name(), rawClient, reconnectPolicy);
+        IMcpClient client = null;
+        List<Runnable> serverDisposers = new ArrayList<>();
         try {
+            IMcpClient rawClient = clientFactory.create(config);
+            client = new ReconnectingMcpClient(config.name(), rawClient, reconnectPolicy);
             client.connect().get(30, TimeUnit.SECONDS);
             List<IMcpClient.McpToolDescriptor> tools = client.listTools().get(30, TimeUnit.SECONDS);
-            clients.put(config.name(), client);
-            List<Runnable> serverDisposers = new ArrayList<>(tools.size());
             for (IMcpClient.McpToolDescriptor tool : tools) {
                 serverDisposers.add(registry.register(new McpToolAdapter(config.name(), tool, client, DEFAULT_CALL_TIMEOUT_MS)));
             }
+            clients.put(config.name(), client);
             disposers.put(config.name(), serverDisposers);
             return tools.size();
         } catch (Exception e) {
             errors.add(config.name() + ": " + e.getMessage());
-            try { client.disconnect(); } catch (Exception ignored) { }
+            serverDisposers.forEach(Runnable::run);
+            if (client != null) {
+                try { client.disconnect(); } catch (Exception ignored) { }
+            }
             return 0;
         }
     }

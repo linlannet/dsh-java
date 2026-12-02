@@ -8,6 +8,7 @@ import net.linlan.dsh.domain.llm.model.valobj.LlmFailure;
 import net.linlan.dsh.domain.llm.model.valobj.LlmErrorCodes;
 import net.linlan.dsh.domain.llm.model.valobj.StreamChunk;
 import net.linlan.dsh.domain.llm.adapter.port.ILlmRuntimePort;
+import net.linlan.dsh.domain.model.valobj.ToolCallBlock;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Flow;
@@ -216,8 +217,8 @@ public class InMemoryLlmRuntimePort implements ILlmRuntimePort {
     }
     /**
      * 对流式模型调用执行重试。
-     * <p>流程：发起流式请求 → chunk 实时桥接转发给下游 → 仅在未吐出任何内容时发生可重试错误才按退避策略重建流。</p>
-     * <p>注意：一旦已向下方转发过任何内容 chunk，失败后不再重试（重试会产生重复内容），直接透传错误终态。</p>
+     * <p>流程：工具块前内容实时转发，首个工具块起暂存；仅在未发布任何内容时按退避策略重试。</p>
+     * <p>注意：一旦已发布内容，失败后不再重试；成功或不可重试失败会按序释放暂存内容。</p>
      */
     private Flow.Publisher<StreamChunk> retryingStream(
             LlmAdapter adapter,
@@ -248,7 +249,7 @@ public class InMemoryLlmRuntimePort implements ILlmRuntimePort {
 
         while (true) {
             attempt.incrementAndGet();
-            // 桥接式实时转发：内容 chunk 立即透传给下游，只截留终态 Finish 块用于重试判定
+            // 工具块前实时转发，工具块起暂存；终态 Finish 单独用于重试判定。
             AttemptOutcome outcome = forwardAttempt(adapter.stream(options), wrapper);
 
             // 仅在「尚未吐出任何内容」时发生可重试错误，才安全重建流
@@ -274,7 +275,8 @@ public class InMemoryLlmRuntimePort implements ILlmRuntimePort {
                 continue;
             }
 
-            // 终态：补发被截留的 Finish 块（若有），然后关闭流
+            // 成功或不可重试失败：按原顺序释放暂存内容，再补发终态。
+            outcome.bufferedChunks().forEach(wrapper::submit);
             if (outcome.finishChunk() != null) {
                 wrapper.submit(outcome.finishChunk());
             }
@@ -289,10 +291,9 @@ public class InMemoryLlmRuntimePort implements ILlmRuntimePort {
     }
 
     /**
-     * 执行单次流式尝试，桥接式实时转发。
-     * <p>流程：订阅适配器流 → 内容 chunk 立即转发给 wrapper → 终态 Finish 块截留 → 等待流结束。</p>
-     * <p>截留 Finish 的原因：若本次尝试在未吐出任何内容时以可重试错误结束，
-     * 该错误结束块不应发给下游，由重试逻辑决定后续动作。</p>
+     * 执行单次流式尝试。
+     * <p>工具块前内容立即转发，首个工具块及其后续内容暂存，终态 Finish 单独截留。</p>
+     * <p>可重试失败会丢弃暂存内容；其他终态由调用方按序释放。</p>
      *
      * @param publisher 适配器流
      * @param wrapper 对外发布的包装流
@@ -306,38 +307,33 @@ public class InMemoryLlmRuntimePort implements ILlmRuntimePort {
         java.util.concurrent.atomic.AtomicBoolean forwardedAny = new java.util.concurrent.atomic.AtomicBoolean();
         java.util.concurrent.atomic.AtomicReference<Throwable> error = new java.util.concurrent.atomic.AtomicReference<>();
         java.util.concurrent.atomic.AtomicReference<StreamChunk.Finish> finishChunk = new java.util.concurrent.atomic.AtomicReference<>();
+        List<StreamChunk> bufferedChunks = Collections.synchronizedList(new ArrayList<>());
 
         publisher.subscribe(new Flow.Subscriber<>() {
+            private boolean buffering;
+
             @Override public void onSubscribe(Flow.Subscription subscription) {
                 subscription.request(Long.MAX_VALUE);
             }
 
             @Override public void onNext(StreamChunk item) {
                 if (item instanceof StreamChunk.Finish terminal) {
-                    // 截留终态块，待重试判定后再决定是否补发
                     finishChunk.set(terminal);
                     return;
                 }
-                forwardedAny.set(true);
-                wrapper.submit(item);
+                if (!buffering && isToolChunk(item)) buffering = true;
+                if (buffering) {
+                    bufferedChunks.add(item);
+                } else {
+                    forwardedAny.set(true);
+                    wrapper.submit(item);
+                }
             }
-            /**
-             * on Error。
-             * 流程：适配外部协议或资源 → 调用底层能力 → 返回结果。
-             * @param throwable throwable参数。
-             */
-
 
             @Override public void onError(Throwable throwable) {
                 error.set(throwable);
                 done.countDown();
             }
-            /**
-             * on Complete。
-             * 流程：适配外部协议或资源 → 调用底层能力 → 返回结果。
-             * @return 方法执行结果。
-             */
-
 
             @Override public void onComplete() {
                 done.countDown();
@@ -355,7 +351,14 @@ public class InMemoryLlmRuntimePort implements ILlmRuntimePort {
         LlmFailure failure = terminalFinish instanceof FinishReason.Error errorFinish
                 ? errorFinish.failure()
                 : null;
-        return new AttemptOutcome(forwardedAny.get(), error.get(), failure, terminalFinish != null, terminal);
+        return new AttemptOutcome(forwardedAny.get(), error.get(), failure, terminalFinish != null, terminal,
+                List.copyOf(bufferedChunks));
+    }
+
+    private static boolean isToolChunk(StreamChunk item) {
+        return item instanceof StreamChunk.ToolCallDelta
+                || item instanceof StreamChunk.BlockStart start && "tool-call".equals(start.blockType())
+                || item instanceof StreamChunk.BlockEnd end && end.block() instanceof ToolCallBlock;
     }
 
     /**
@@ -433,12 +436,14 @@ public class InMemoryLlmRuntimePort implements ILlmRuntimePort {
      * @param failure 终态 Finish 中携带的失败信息
      * @param completed 是否收到了终态 Finish 块
      * @param finishChunk 被截留的终态 Finish 块（不重试时需补发给下游）
+     * @param bufferedChunks 首个工具块起暂存的内容，重试时丢弃，否则按序释放
      */
     private record AttemptOutcome(
             boolean forwardedAny,
             Throwable error,
             LlmFailure failure,
             boolean completed,
-            StreamChunk.Finish finishChunk
+            StreamChunk.Finish finishChunk,
+            List<StreamChunk> bufferedChunks
     ) {}
 }
