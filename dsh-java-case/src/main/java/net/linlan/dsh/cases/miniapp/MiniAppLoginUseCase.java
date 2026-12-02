@@ -34,11 +34,13 @@ public class MiniAppLoginUseCase implements IMiniAppApi {
 
     private static final Logger log = LoggerFactory.getLogger(MiniAppLoginUseCase.class);
     private static final long SESSION_TTL_MS = 2 * 60 * 60 * 1000L;
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
-            .build();
+    private static final String JSCODE2SESSION_URL = "https://api.weixin.qq.com/sns/jscode2session";
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final HttpClient httpClient;
+    private final String jscode2sessionUrl;
+    private final Map<String, Long> sessions = new ConcurrentHashMap<>();
 
     @Value("${dsh.miniapp.wechat.appid:}")
     private String appid;
@@ -46,7 +48,17 @@ public class MiniAppLoginUseCase implements IMiniAppApi {
     @Value("${dsh.miniapp.wechat.secret:}")
     private String secret;
 
-    private final Map<String, Long> sessions = new ConcurrentHashMap<>();
+    public MiniAppLoginUseCase() {
+        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(),
+                JSCODE2SESSION_URL, null, null);
+    }
+
+    MiniAppLoginUseCase(HttpClient httpClient, String jscode2sessionUrl, String appid, String secret) {
+        this.httpClient = httpClient;
+        this.jscode2sessionUrl = jscode2sessionUrl;
+        this.appid = appid;
+        this.secret = secret;
+    }
 
     @Override
     public Response<MiniAppLoginResponseDTO> login(MiniAppLoginRequestDTO request) {
@@ -59,13 +71,14 @@ public class MiniAppLoginUseCase implements IMiniAppApi {
 
         try {
             String url = String.format(
-                    "https://api.weixin.qq.com/sns/jscode2session?appid=%s&secret=%s&js_code=%s&grant_type=authorization_code",
+                    "%s?appid=%s&secret=%s&js_code=%s&grant_type=authorization_code",
+                    this.jscode2sessionUrl,
                     encode(this.appid), encode(this.secret), encode(request.code()));
             HttpRequest httpRequest = HttpRequest.newBuilder(URI.create(url))
                     .GET()
                     .timeout(Duration.ofSeconds(8))
                     .build();
-            HttpResponse<String> httpResponse = HTTP.send(httpRequest, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> httpResponse = this.httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofString());
             JsonNode node = MAPPER.readTree(httpResponse.body());
 
             if (node.has("errcode") && node.get("errcode").asInt() != 0) {

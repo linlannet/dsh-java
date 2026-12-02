@@ -65,11 +65,12 @@ v0.2.3 以**移动端接入**为主线，包含三块内容：
 - 2026-11-27 执行单线程 `mvn clean test`：根 reactor 11 个模块全部 `SUCCESS`，ArchUnit 与应用启动集成测试通过；
 - `node --check dsh-java-app/src/main/resources/static/app.js` 通过；连接器 DTO 序列化、OAuth/刷新/断开、工作树真实 Git 端口调用与工具目录均有自动化断言。
 - 2026-11-28 连接器增量单测通过：飞书/企微/钉钉 Provider 取号（缺凭据、上游拒绝、网络失败分支）、领域注册表/状态机、Trigger `ConnectorApi`；DTO 不含令牌。
+- 2026-12-03 小程序登录单测补齐：`MiniAppLoginUseCaseTest` 7 用例通过，覆盖未配置、空 code、成功、errcode、缺 openid、网络异常与会话校验。
 
 ## 5. 已知限制
 
 1. **内存态存储**：设备凭据与小程序会话均为进程内存储，重启即丢、不支持多实例部署；数据库仓储为后续版本任务（见 tasks §10）。
-2. **小程序真机链路待验证**：`MiniAppLoginUseCaseTest` 单测与真机 `wx.login` 端到端验证待补（依赖微信凭据配置）。
+2. **小程序真机链路待验证**：`MiniAppLoginUseCaseTest` 已补齐（未配置 50300、空 code、成功换取 `mini_` 令牌、errcode/缺 openid、网络异常 50200、无效会话共 7 用例）；真机 `wx.login` 端到端验证仍待微信凭据配置。
 3. **openid 未绑定业务账号**：本版本仅完成登录换取会话令牌。
 4. **设备 token 无细粒度权限**：通过校验即等价主 Key 放行，不做按设备裁剪。
 5. **0.2.3 详情路径**：`CHANGELOG.md` 中 0.2.3 的详情链接最初误写为 `docs/spec/0.2.2/`，已随四件套归档至 `docs/spec/0.2.3/`。

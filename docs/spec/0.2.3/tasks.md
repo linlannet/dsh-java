@@ -132,7 +132,7 @@
 
 ### 9.1 单元测试
 - [x] 编写 `DevicePairingUseCaseTest`：开关默认关闭、关闭拒绝（`40300`）、参数校验、配对码一次性/过期（`40001`/`40002`）、指纹重复（`40003`）、限流（`42900`）、轮换与吊销后 token 失效、`validateDeviceToken` 摘要比对 —— `dsh-java-case/src/test/java/net/linlan/dsh/cases/device/DevicePairingUseCaseTest.java`
-- [ ] 补充 `MiniAppLoginUseCaseTest`：mock 微信接口（成功/errcode/缺 openid/网络异常/未配置 50300）—— `dsh-java-case/src/test/java/net/linlan/dsh/cases/miniapp/`（待办）
+- [x] 补充 `MiniAppLoginUseCaseTest`：mock 微信接口（成功/errcode/缺 openid/网络异常/未配置 50300）—— `dsh-java-case/src/test/java/net/linlan/dsh/cases/miniapp/MiniAppLoginUseCaseTest.java`（7 用例通过；通过包内构造器注入 `HttpClient` 与 jscode2session 端点，未新增依赖）
 - [x] 全模块 `mvn test` 回归，ArchUnit 架构规则通过
 
 ### 9.2 端到端验证
