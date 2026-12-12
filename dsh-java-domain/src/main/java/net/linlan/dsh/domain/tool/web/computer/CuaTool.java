@@ -12,6 +12,7 @@ import net.linlan.dsh.domain.tool.web.computer.adapter.port.IComputerUsePort;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * CuaTool 向 Agent 暴露原始 CUA 动作（screenshot / mouse / keyboard）。
@@ -30,6 +31,11 @@ public class CuaTool implements ToolDefinition {
 
     public CuaTool(IComputerUsePort port) {
         this.computerUse = new ComputerUseTool(port);
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override

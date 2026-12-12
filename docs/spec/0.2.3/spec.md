@@ -656,11 +656,11 @@ P0 已落地：通用账号契约、评估目录、三个服务端取号 Provide
 | Feishu | 接入（复用现有 REST 接入） | 已实现 Provider |
 | WeCom | 替代实现（企业微信开放平台 REST） | 已实现 Provider |
 | DingTalk | 替代实现（钉钉开放平台 REST） | 已实现 Provider |
-| Notion | 替代实现（MCP 账号 + OAuth） | 待接入 |
-| Linear | 替代实现（MCP 账号 + OAuth） | 待接入 |
+| Notion | 替代实现（MCP 账号 + OAuth） | 已实现 Provider |
+| Linear | 替代实现（MCP 账号 + OAuth） | 已实现 Provider |
 | Tencent Docs | 不接入（能力受限，待企业接口授权） | 仅评估 |
 | Tencent Meeting | 不接入（需企业自建应用） | 仅评估 |
-| MCP 账号 | 通用账号注册表 + OAuth | 未在本版实现（契约预留） |
+| MCP 账号 | 通用账号注册表 + OAuth | 复用 ConnectorAccountRegistry（已实施） |
 
 ### **8.21.2 Business Rules**
 
@@ -766,6 +766,19 @@ Acceptance criteria：[多 server 含部分失败] → [顺序调用且其余 se
 
 ---
 
+## **9.7 参考源 alpha.4 采纳项**
+
+对应上游 `dsh-v0.2.3-alpha.3`→`dsh-v0.2.3-alpha.4`（`da0d984253`）。本版只采纳 4 项行为级净增量，均为无表变更、无新模块/依赖的对齐：
+
+1. **Session fork inclusive seq（已实施）**：`SessionForkService.fork(parentSessionId, inclusiveSeq, forkSessionId, cwd, agentPreset)` 按事件序号 ≤ inclusiveSeq 读取父前缀（包含边界）；既有列表参数重载保留。边界：seq ≤ 0 或空父会话得到空前缀；seq 超过最大序号按实际最大截取，不抛错；`parentPrefixLen` 即包含序号长度，不改表结构。
+2. **工具 environmentMode 声明（已实施）**：`ToolEnvironmentSupport { BOUND, EXPLICIT, INDEPENDENT }` 与 `ToolDefinition.environmentMode()` 默认 INDEPENDENT；触本机文件/进程/桌面的内置工具显式声明 BOUND（fs*/shell/lsp/terminal/cua/job_run/job_kill/document_* 等）。纯元数据：注册、执行与模型可见 Schema 零变化。
+3. **压缩交接约束保留（已实施）**：`BasicCompactionEngine.compactNow()` 摘要提示收紧为要点式，未决工具调用、续跑锚点、上下文边界与未决问题约束逐条保留。
+4. **工具声明原型名防护（已实施）**：会话请求头工具声明反序列化/回放统一跳过 `__proto__`/`constructor`/`prototype` 键并记录审计日志；工具目录解析同时跳过原型危险名称，避免声明污染导出/回放链路。
+
+Acceptance criteria：[inclusiveSeq=2 且父事件 seq=1/2/3] → [fork 前缀含 seq=1/2]；[seq=0 或越界] → [空前缀 / 按实际最大截取]；[注册表内工具] → [BOUND 显式声明或默认 INDEPENDENT 且 Schema 形状不变]；[含原型键的历史声明] → [跳过该声明并写入审计日志]。
+
+---
+
 ## 附：v0.2.3 能力清单与版本范围汇总
 
 | 序号 | 能力领域 | 归属环节 | 说明 |
@@ -802,7 +815,8 @@ Acceptance criteria：[多 server 含部分失败] → [顺序调用且其余 se
 | 30 | Subagent 模型配置 | §9.4 | 进程内实时默认模型、显式路由与 effort 已实施；进程外覆盖不纳入 |
 | 31 | SDK / MCP 增量 | §9.5 | 独立 server 列表与生命周期已固化；`mcpStartupTimeoutMs` 延期 |
 | 32 | 根注册表与 time-context | §9.6 | 专项评估，不做机械移植 |
+| 33 | alpha.4 增量采纳 | §9.7 | fork inclusive seq、environmentMode、交接约束、原型名防护 |
 
-> **参考源对齐基线**：迭代二实现对应 `dsh-v0.2.3-alpha.2`；§8.1–§8.12 覆盖至 `v0.2.2-rc.2`，§8.13–§8.21 覆盖 `v0.2.2-rc.3`~`v0.2.3-alpha.2`。迭代三已同步 `dsh-v0.2.3-alpha.3`（`841f76d3c5`），§9 中标注“已实施/已固化”的项目属于本轮验收结论；存储专项、headless preset、模型切换压力检查、根注册表与 MCP 启动等待等延期项不改变其未完成状态。
+> **参考源对齐基线**：迭代二实现对应 `dsh-v0.2.3-alpha.2`；§8.1–§8.12 覆盖至 `v0.2.2-rc.2`，§8.13–§8.21 覆盖 `v0.2.2-rc.3`~`v0.2.3-alpha.2`。迭代三已同步 `dsh-v0.2.3-alpha.3`（`841f76d3c5`），迭代四已同步 `dsh-v0.2.3-alpha.4`（`da0d984253`）；§9 中标注“已实施/已固化”的项目属于本轮验收结论；存储专项、headless preset、模型切换压力检查、根注册表与 MCP 启动等待等延期项不改变其未完成状态。
 >
 > **与 v0.2.2 修订记录的关系**：v0.2.2 修订期曾下线移动设备配对（原 `DevicePairRequest`/`DevicePairResult` 命名、`InMemoryDeviceRepository`、无开关控制）；v0.2.3 重构回归后 DTO 统一 `*DTO` 后缀、聚合建模（`DeviceCredentialAggregate`）、新增移动访问开关与单元测试。

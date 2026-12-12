@@ -2,7 +2,7 @@
 
 > 各版本详情见 `docs/md/release-vX.Y.Z-development-notes.md`；以下按 7 个模块记录包级功能更新。
 ## 版本号：0.2.3
-- 更新日期：2026-11-27；alpha.3 增量修订：2026-12-02
+- 更新日期：2026-11-27；alpha.3 增量修订：2026-12-02；alpha.4 增量修订：2026-12-11；实现收口与文档归档：2026-12-12
 - 详情：docs/spec/0.2.3/release-v0.2.3-development-notes.md
 
 - **新增**：
@@ -45,7 +45,7 @@
     - `application.yml` 新增 `dsh.miniapp.wechat.appid/secret`（`DSH_MINIAPP_WECHAT_APPID`/`DSH_MINIAPP_WECHAT_SECRET` 注入）、`dsh.emis.oidc.*`（client-secret 仅环境变量）与 `harness.auth.*`
     - 静态控制台新增连接器设置卡片（品牌、`zh-CN`/`en-US` 文案、功能预览、连接/断开/OAuth 跳转/诊断）；「个人登录」改为企业账号 SSO
   - **plugins/dsh-emis-plugin**：linlan-emis 企业身份鉴权插件（P0）：RS256 JWT + JWKS 本地验签，提供 `whoami`/`scope_check` 工具；拒绝 HS256，JWKS 不可达 fail-closed，不记录 token；已在根 `pom.xml` 注册模块
-  - **plugins/dsh-connector-providers**：真实渠道 Provider 插件（P0）：实现 `IConnectorAccountPort` 注册飞书 / 企业微信 / 钉钉（`connectorId=feishu/wecom/dingtalk`），均为服务端取号——飞书 `app_id/app_secret` 换 `tenant_access_token`、企业微信 `corpid/corpsecret` 换 `access_token`、钉钉 `appKey/appSecret` 换 `accessToken`（新版 `/v1.0/oauth2/accessToken`）；统一用 JDK `HttpClient`、不引第三方 HTTP 依赖，令牌仅以 AES-GCM 缓存在服务端进程内、不进 DTO/日志；缺凭据分别抛 `FEISHU/WECOM/DINGTALK_CREDENTIALS_REQUIRED`，取号失败抛 `*_TOKEN_FETCH_FAILED`/`*_TOKEN_REJECTED`；入口类 `ConnectorProvidersPlugin` 统一注册，已在根 `pom.xml` 与 `harness.yml` preset 注册（`auto-start`），Notion/Linear（交互式 OAuth）可按同模板接入
+  - **plugins/dsh-connector-providers**：真实渠道 Provider 插件（P0）：实现 `IConnectorAccountPort` 注册飞书 / 企业微信 / 钉钉（`connectorId=feishu/wecom/dingtalk`），均为服务端取号——飞书 `app_id/app_secret` 换 `tenant_access_token`、企业微信 `corpid/corpsecret` 换 `access_token`、钉钉 `appKey/appSecret` 换 `accessToken`（新版 `/v1.0/oauth2/accessToken`）；统一用 JDK `HttpClient`、不引第三方 HTTP 依赖，令牌仅以 AES-GCM 缓存在服务端进程内、不进 DTO/日志；缺凭据分别抛 `FEISHU/WECOM/DINGTALK_CREDENTIALS_REQUIRED`，取号失败抛 `*_TOKEN_FETCH_FAILED`/`*_TOKEN_REJECTED`；入口类 `ConnectorProvidersPlugin` 统一注册，已在根 `pom.xml` 与 `harness.yml` preset 注册（`auto-start`）；Notion / Linear OAuth2 授权码连接器已实现：`connect()` 返回授权地址、`completeAuthorization(code,state)` 换令牌，Notion 支持远端吊销、Linear 无吊销端点，凭据未配置时不注册；复用 `ConnectorAccountRegistry`/`ConnectorAccountService` 作为通用账号注册表，令牌进入 `EncryptedConnectorTokenCache`
   - **文档与 AI 可发现性**：新增 `AGENTS.md`、`llms.txt`、`docs/md/ai-discoverability.md` 与 [docs/spec/0.2.3/error-codes.md](docs/spec/0.2.3/error-codes.md)（通用码、17 个子系统码表、旧→新映射）
 - **更新**：
   - **构建与发布**：改为双通道——默认 `mvn deploy` 发布到 GitHub Packages（`github` profile + distributionManagement，无需 GPG/Sonatype）；`mvn -Pcentral deploy` 保留原 Maven Central 发布（GPG + central-publishing 插件移入 `central` profile）。新增 `.github/workflows/publish.yml`（Release 触发默认 GitHub Packages，手动可选 central）与 `docs/md/publishing.md` 指南；archetype 模块两通道均跳过
@@ -73,6 +73,7 @@
   - Session 恢复：复用既有事件实现 inbox claim 幂等归还、中断恢复和 fork 隔离；`step/start` 与 claimed 消息同批写入，关键路径增加持久化屏障，普通 assistant chunk 仍异步写入
   - 进程内 Subagent：支持实时 HostSettings 默认模型、显式 `provider`/`model` 路由和 `reasoning_effort`；显式路由校验唯一 enabled 设置并重建完整凭据，错误路由在启动前返回 `INVALID_ARGS`
   - MCP：固定独立 server 列表的顺序、同名替换、部分失败和关闭回收；修复 client 工厂异常中断后续 server，以及工具注册中途失败时的工具/连接泄漏
+  - Notion / Linear Provider：新增 OAuth2 授权码连接器，复用 `ConnectorAccountRegistry` 状态机与 `EncryptedConnectorTokenCache`；`connect()` 返回授权地址、`completeAuthorization(code,state)` 换 access_token；Notion 支持远端吊销、Linear 无吊销端点；凭据未配置时不注册；通用 MCP 账号注册表复用既有连接器注册表，不再新增平行实现
   - 边界：未新增 Maven 模块、第三方依赖或数据库表；派生/冷归档表、损坏恢复与锁库、headless preset、模型切换压力检查、根工具注册表和 `mcpStartupTimeoutMs` 仍为后续专项
 - **破坏性变更**：
   - 未声明 `@RouteAuth` 的路由默认要求认证（可用 `harness.webserver.auth-default=anonymous` 回滚）
@@ -111,10 +112,22 @@
   **连接器文档与注释（2026-11-28）**
   - `spec.md` §8.21 由“分期规划”更新为“P0 已实现”：账号契约、7 个端点、状态机、AES-GCM 令牌缓存、插件注册桥、飞书/企微/钉钉 Provider、评估目录、配置与 preset
   - `design.md` §3.13.8 补实现落位（api/domain/types/case/trigger/infra/plugins/app）、注册桥流程、Provider 取号端点与失败码；评估表结论改为“已实现/待接入/不接入”
-  - `tasks.md` §11.20 更新为实际交付清单；Notion/Linear Provider 与 MCP 账号注册表列为待办
+  - `tasks.md` §11.20 更新为实际交付清单；Notion/Linear Provider 与 MCP 账号注册表均已落地（OAuth2 授权码、远端吊销差异、令牌加密缓存）
+  - 全量打包验证：`mvn clean package` BUILD SUCCESS，12 个 reactor 模块全部 SUCCESS，2276 个测试（0 failure / 0 error / 3 skipped），产物 `dsh-java-app/target/dsh-java-app-0.2.3-exec.jar`（79M）
   - `error-codes.md` §3.22 补 14 个领域状态机码与 9 个 Provider 取号码，并标注可重试口径
   - `smoke.md` 新增 2026-11-28 连接器增量单测记录（Provider/domain/trigger，全部通过）；release notes 更新提供方限制与验证结论
   - 为 `ConnectorController`、`ConnectorApi`、`ConnectorAccountCaseImpl`、`ConnectorAccountRegistry`、三个 Provider `Config` 与 `ConnectorAssessmentCatalog` 补充 JavaDoc
+
+  **参考源 alpha.4 增量（2026-12-11，迭代四）**
+  - 对齐 `dsh-v0.2.3-alpha.4`（`da0d984253`）：`SessionForkService` 新增 inclusive event seq fork 重载（父前缀取序号 ≤ seq 的事件），既有列表参数重载保留，覆盖首/末事件、越界、seq ≤ 0 与空父会话边界
+  - `dsh-java-types` 新增 `ToolEnvironmentSupport` 与 `ToolDefinition.environmentMode()`（默认 INDEPENDENT）；fs*/shell/lsp/terminal/cua/job_run/job_kill/document_* 等触本机工具显式声明 BOUND；仅为工具目录元数据，注册/执行行为与模型可见 `ToolSchema` 不变
+  - `BasicCompactionEngine` 摘要提示收紧为要点式并保留未决工具调用、续跑锚点、上下文边界等交接约束
+  - 新增 `ToolDeclarationGuard`：请求头工具声明与目录解析跳过 `__proto__`/`constructor`/`prototype` 并记审计日志
+  - `spec.md` §9.7、`design.md` 第五章、`tasks.md` 第十三节、`smoke.md` 与 release notes 同步；聚焦测试 31 个、全量 `mvn test` 2276 个（0 failure / 0 error / 3 skipped）通过，未新增 Maven 模块、依赖或数据库表
+
+  **实现收口与设计文件归档（2026-12-12）**
+  - 对标参考源 `dsh-v0.2.3-alpha.4` 的实现全部收口：迭代四任务清单（§13）全勾选；仍有 14 项明确延期项（真机链路、设备凭据 DB 仓储、存储派生视图/冷归档/损坏恢复、headless preset、根工具注册表等）保持未完成状态，见 `tasks.md`
+  - 归档已移除插件（CodeArts Doer）留下的设计文件：原 `.codeartsdoer/specs/` 下 5 个专项共 15 份 `design/spec/tasks` 拷贝至 `docs/spec/0.2.0/codeartsdoer/`（deploy_skip_app、plugin_registry_fix、springboot_upgrade_3_5_16）与 `docs/spec/0.2.2/codeartsdoer/`（version_linkage、sql_table_align）；`0.2.1` 的 design/spec 因 docs 已有更完整同名文件未重复归档
 
 ## 版本号：0.2.2
 - 更新日期：2026-11-02

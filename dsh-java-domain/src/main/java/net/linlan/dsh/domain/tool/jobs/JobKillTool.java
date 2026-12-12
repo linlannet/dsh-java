@@ -8,6 +8,7 @@ import net.linlan.dsh.domain.model.entity.ToolRunContext;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * {@code job_kill} 工具：取消一个仍在运行的后台任务。
@@ -31,6 +32,11 @@ public class JobKillTool implements ToolDefinition {
     public JobKillTool(IJobRegistryService jobs, String sessionId) {
         this.jobs = jobs;
         this.sessionId = sessionId;
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override public String name() { return "job_kill"; }

@@ -286,8 +286,8 @@
 - [x] 控制台连接器卡片（品牌、功能预览、连接/断开/刷新、诊断、系统浏览器 OAuth）；验收：`node --check app.js`
 - [x] `harness.yml` preset（`auto-start`）与根 `pom.xml` 模块注册；验收：插件装配可启动
 - [x] `upstream-skills` 固定 commit 元数据记录；验收：不引入下载运行器
-- [ ] Notion / Linear Provider（MCP 账号 + OAuth）；状态：待接入
-- [ ] MCP 账号注册表；状态：未在本版实现（契约预留）
+- [x] Notion / Linear Provider（OAuth2 授权码）：复用 ConnectorAccountRegistry 与 OAuth 状态契约，`connect()` 返回授权地址、`completeAuthorization(code,state)` 换令牌；Notion 支持远端吊销、Linear 无吊销端点；凭据未配置时不注册（`NotionAccountProvider`、`LinearAccountProvider`、`OAuth2Support`）
+- [x] MCP 账号注册表：复用 `ConnectorAccountRegistry`/`ConnectorAccountService` 作为通用连接器/MCP 账号注册表，OAuth state 由各 Provider 生成并统一校验，令牌进入 `EncryptedConnectorTokenCache`；不再新增平行注册表
 - [x] 同步 `spec.md` §8.21、`design.md` §3.13.8、`error-codes.md` §3.22、`smoke.md`、release notes 与 CHANGELOG；验收：文档与实际代码一致
 
 ### 11.21 跨仓协同（桌面运行时）
@@ -349,3 +349,34 @@
 - [x] 按真实实现更新 `spec.md`、`design.md`、`tasks.md`、`error-codes.md`、CHANGELOG 与 development notes；延期项保持未完成
 - [x] Session 级验收 32 个测试通过：真实 JSONL 旧事件回放、新工具暴露、claim 单次恢复、持久化屏障与 HostSettings 切换后的连续 Subagent 模型解析
 - [x] 全量 `mvn test`：12 个 reactor 模块全部 SUCCESS，合计 2215 个测试，0 failure / 0 error / 3 skipped
+
+---
+
+## 13. 参考源 alpha.4 增量（迭代四）
+
+> 依赖：迭代三完成 ｜ 覆盖：上游 `dsh-v0.2.3-alpha.3`→`dsh-v0.2.3-alpha.4`（da0d984253，737 提交）｜ 参考：design §五 ｜ 完成状态：已完成（2026-12-11 全量回归通过）
+> 前置：参考工程 `linlants/deepseek-harness` 已于 2026-12-10 快进至 alpha.4（仅参考工程，未动 Java 版本）
+
+### 13.1 上游同步与适用性筛分
+- [x] 参考工程快进至 alpha.4（da0d984253），tags 补齐 `dsh-v0.2.3-alpha.4`；737 提交 / 4005 文件（+141102/−30538）
+- [x] 提交类型与目录分布筛分（feat 84 / fix 171 / refactor 76 / test 85；experimental 886 / client 630 / session 167 / core 167 / api 105…）
+- [x] 采纳 4 项 / 参考 2 项（§12.2 评审输入）/ 排除 8 类口径落 design §五
+
+### 13.2 Session fork inclusive-seq 对齐
+- [x] `SessionForkService` 新增按 inclusive event seq 的 fork 重载：内部按 seq 读取父前缀（事件序号 ≤ inclusiveSeq，包含边界），语义对齐上游 898bf5a364
+- [x] 既有列表参数重载保留；新增 seq 重载读取父事件后委托列表重载（兼容不破坏）；`SessionHeader.forFork` 的 parentPrefixLen 语义即包含序号长度，不改表结构
+- [x] 聚焦测试：`SessionForkServiceTest` 覆盖 inclusive 边界（首事件/末事件/越界按实际最大截取/seq≤0 空前缀/空父会话/空白 ID 不落盘）
+
+### 13.3 工具 environmentMode 声明
+- [x] `dsh-java-types` 新增枚举 `ToolEnvironmentSupport { BOUND, EXPLICIT, INDEPENDENT }`；`ToolDefinition` 增加 `default environmentMode() = INDEPENDENT`
+- [x] BOUND 内置工具显式声明：Fs*/StrReplaceEditor/ShellExecute/ApplyPatch/Lsp/EnterWorktree/TerminalTools/Cua*/JobRun/JobKill/document_* = BOUND；其余内置工具沿用默认 INDEPENDENT（AskUser/ExitPlanMode/TodoWrite/Goal/JobList/JobOutput/Schedule/Skill/Extension/Web/Session/Subagent/PluginStatus/McpAdapter/PluginToolDefinition）
+- [x] `ToolRegistry` 注册与执行行为零变化；声明由 `all()` 进入工具目录，不进入模型可见 `ToolSchema`，Schema 导出形状无破坏
+- [x] 测试：`AgentToolCatalogTest` 注册表声明完备性 + `ToolDeclarationGuardTest` 枚举序列化
+
+### 13.4 compaction 与 session-store 小项对齐
+- [x] compaction checkpoint handoff 对齐上游"简化表述、约束不减"：`BasicCompactionEngine.compactNow()` 摘要提示收紧为要点式，未决工具调用/续跑锚点/上下文边界等约束逐条保留（`BasicCompactionEngineTest` 断言请求 system 提示）
+- [x] 会话工具历史声明读取防原型名污染：`ToolDeclarationGuard` 统一在 `RequestHeaderPayload` 构造边界跳过 `__proto__`/`constructor`/`prototype` 声明并记审计日志，`ToolCatalogGatewayService` 同步过滤危险工具名
+
+### 13.5 验证与归档
+- [x] 聚焦测试 31 个通过 + 全量 `mvn test` 回归：12 个 reactor 模块 SUCCESS，2276 个测试，0 failure / 0 error / 3 skipped
+- [x] `smoke.md` 补录 alpha.4 增量回归；CHANGELOG 0.2.3 分节补记；release notes 验证记录追加

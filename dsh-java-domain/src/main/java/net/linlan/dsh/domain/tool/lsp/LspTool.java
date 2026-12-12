@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * {@code lsp} 工具：语言服务查询（定义/引用/实现/hover）。
@@ -39,6 +40,11 @@ public class LspTool implements ToolDefinition {
     public LspTool(ILspService lspService, IFsPort fsService) {
         this.lspService = lspService;
         this.fsService = fsService;
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override public String name() { return "lsp"; }

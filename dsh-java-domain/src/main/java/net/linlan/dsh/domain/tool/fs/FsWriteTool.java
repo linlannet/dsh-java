@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * 文件写入工具。
@@ -56,6 +57,11 @@ public class FsWriteTool implements ToolDefinition {
     public FsWriteTool(IFsPort fsService, Supplier<String> cwdSupplier) {
         this.fsService = fsService;
         this.cwdSupplier = cwdSupplier != null ? cwdSupplier : () -> null;
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override public String name() { return NAME; }

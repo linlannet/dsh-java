@@ -23,6 +23,15 @@ public interface ToolDefinition {
     /** 发送给模型的人类可读描述。 */
     String description();
 
+    /**
+     * 工具执行环境声明，对齐上游 alpha.4 a6ed4eae37。
+     * 纯元数据：当前 harness 仍在本机执行所有调用，运行时行为零变化。
+     * 默认 {@link ToolEnvironmentSupport#INDEPENDENT}；触本机文件系统/进程/桌面的工具须显式声明 BOUND。
+     */
+    default ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.INDEPENDENT;
+    }
+
     /** 工具参数的 JSON Schema。 */
     Map<String, Object> parameters();
 

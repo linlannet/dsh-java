@@ -75,7 +75,7 @@ v0.2.3 以**移动端接入**为主线，包含三块内容：
 4. **设备 token 无细粒度权限**：通过校验即等价主 Key 放行，不做按设备裁剪。
 5. **0.2.3 详情路径**：`CHANGELOG.md` 中 0.2.3 的详情链接最初误写为 `docs/spec/0.2.2/`，已随四件套归档至 `docs/spec/0.2.3/`。
 6. **连接器缓存不跨重启**：账号状态、待授权 state 与 AES-GCM 令牌缓存均为进程内实现，重启后需重新连接，多实例之间不共享；
-7. **厂商提供方**：本版已由 `dsh-connector-providers` 插件注册飞书、企业微信、钉钉（服务端取号）；Notion、Linear（MCP 账号 + OAuth）待接入，未注册时页面明确显示“提供方未注册”，不会伪报已连接；MCP 账号注册表本版未实现。
+7. **厂商提供方**：本版已由 `dsh-connector-providers` 插件注册飞书、企业微信、钉钉（服务端取号）以及 Notion、Linear（OAuth2 授权码）；凭据未配置时对应 Provider 不注册，页面明确显示"提供方未注册"，不会伪报已连接；通用 MCP 账号注册表复用既有 `ConnectorAccountRegistry`/`ConnectorAccountService`，不再新增平行实现。
 8. **upstream-skills 仅元数据**：当前环境未提供可核验的参考源提交哈希，`BundleDefinition.BASE` 中 40 位值 `ca6aadb548a1aea47e8eb96db0aa980af46ad8d0` 是本项目实现基线提交，并非声称的上游技能提交；本版不包含下载器、profile 缓存或旧版本替换器。
 
 ## 6. 依赖与体积增量
@@ -114,7 +114,7 @@ v0.2.3 以**移动端接入**为主线，包含三块内容：
 
 **不纳入**：Cordis/包导出、Client/Desktop、macOS AX、Python/Node 运行时、Forge、账号、文档技能、Node 版本前置，原因见 spec §8.13。
 
-**发布口径**：§8.14–§8.21 的代码、任务清单与自动化验证已完成；连接器 P0（飞书/企微/钉钉 Provider + 插件注册桥 + AES-GCM 缓存）已验证，Notion/Linear 与 MCP 账号待接入；正式发布仍须遵循项目发布审核，并保留内存态与 upstream-skills 元数据边界。
+**发布口径**：§8.14–§8.21 的代码、任务清单与自动化验证已完成；连接器 P0（飞书/企微/钉钉 Provider + 插件注册桥 + AES-GCM 缓存）与 Notion/Linear OAuth Provider 已验证；正式发布仍须遵循项目发布审核，并保留内存态与 upstream-skills 元数据边界。
 
 ## 8. 迭代三：参考源 alpha.3 无表变更实施记录（2026-12-02）
 
@@ -125,6 +125,7 @@ v0.2.3 以**移动端接入**为主线，包含三块内容：
 | Session 行式存储 | 已满足每事件一行；派生视图、冷归档/压缩、损坏恢复与锁库保护延期 |
 | Document 工具 | 新会话仅暴露 `document_render`/`document_convert`/`document_recalculate`；历史 `office_*` 事件可读且不重新 dispatch，无双注册别名 |
 | apply_patch | 新增多文件补丁工具：Add/Update/Move/Delete、`@@` 锚点与 `*** End of File`；预检失败整体不写盘，提交按序停止不回滚；`applyPatch` 未配置时继承 `edit`，`edit=false` 的 minimal 组合不暴露工具 |
+| Notion / Linear Provider | OAuth2 授权码连接器：`connect()` 授权地址、`completeAuthorization(code,state)` 换令牌；Notion 支持远端吊销、Linear 无吊销端点；凭据未配置不注册；MCP 账号注册表复用 ConnectorAccountRegistry |
 | 工具参数与安全重试 | `INVALID_TOOL_ARGUMENTS` 已正式接入 DeepSeek/Anthropic 和默认 normal 重试；合法 object 的字段错误仍为 `INVALID_ARGS`，失败尝试 chunk 不泄漏 |
 | Inbox 恢复 | 已实现 claim 幂等归还、live suffix 中断恢复、fork 隔离和关键路径持久化屏障；不新增事件类型或表 |
 | Subagent 模型配置 | 进程内支持实时默认模型、显式 provider/model 与 reasoning effort；显式路由重建完整 options，进程外 provider 不扩展 |
@@ -138,5 +139,23 @@ v0.2.3 以**移动端接入**为主线，包含三块内容：
 - `apply_patch` 聚焦测试 23 个通过：补丁解析、Add/Update/Move/Delete、片段匹配容错、语法错误、预检失败不写盘、开关继承与工作区/`.git` 边界拒绝。
 - MCP 生命周期与配置测试 11 个通过，覆盖工厂/连接部分失败、同名替换、注册回滚、disposer 与 `ContextClosedEvent`。
 - Session 级验收 32 个测试通过：真实 JSONL 旧 `office_*` 事件回放、新会话 `document_*` 暴露、claim 中断后单次恢复、持久化屏障，以及 HostSettings 切换后的连续 Subagent 默认模型解析。
-- 全量 `mvn test` 通过：12 个 reactor 模块全部 SUCCESS，合计 2223 个测试，0 failure / 0 error / 3 skipped。首轮仅既有 `HttpMcpResourcePortTest.sseListsResources` 因 SSE 测试流关闭竞态报错，该测试类 isolated 9 个测试及第二轮全量均通过，未修改无关 SSE 实现。
+- 全量 `mvn test` 通过：12 个 reactor 模块全部 SUCCESS，合计 2265 个测试，0 failure / 0 error / 3 skipped。
 - 本轮未新增 Maven 模块、第三方依赖或数据库表。
+
+## 9. 迭代四：参考源 alpha.4 无表变更采纳记录（2026-12-11）
+
+参考源 `deepseek-harness` 已从 `841f76d3c5`（`dsh-v0.2.3-alpha.3`）快进至 `da0d984253`（`dsh-v0.2.3-alpha.4`），737 提交 / 4005 文件（+141102/−30538）。判定为 session 架构治理与桌面/实验侧扩展为主，行为级净增量小；仅采纳 4 项，语义见 `spec.md` §9.7、设计落位见 `design.md` 第五章、任务状态见 `tasks.md` 第十三节。
+
+| 能力域 | Java 最终结论 |
+| --- | --- |
+| Session fork inclusive seq | 新增按事件序号的 fork 重载，父前缀取 seq ≤ inclusiveSeq（包含边界）；越界按实际最大截取，seq ≤ 0 或空父会话为空前缀；列表参数重载保留，表结构不变 |
+| 工具 environmentMode | 新增 `ToolEnvironmentSupport` 与默认 INDEPENDENT 的 `ToolDefinition.environmentMode()`；BOUND/触本机工具（fs*/shell/lsp/terminal/cua/job_run/job_kill/document_* 等）显式 BOUND；纯目录元数据，注册/执行与模型可见 Schema 零变化 |
+| 压缩交接 | `BasicCompactionEngine.compactNow()` 摘要提示收紧为要点式，未决工具调用、续跑锚点、上下文边界、未决问题约束逐条保留 |
+| 工具声明原型名防护 | `ToolDeclarationGuard` 在请求头载荷构造边界过滤 `__proto__`/`constructor`/`prototype` 并记审计日志；目录解析同样跳过危险名称 |
+
+**明确排除/延期**：CUA 原生控制全家、IM bot 运行时（Node 插件）、llm-pi-ai 升级、remote-config/desktop 发布、sidechat 侧会话、实验 auto-resume、根工具注册表、存储派生视图/冷归档/损坏恢复与锁库、headless preset、模型切换压力检查、`mcpStartupTimeoutMs` 均维持原口径。
+
+**验证记录**：
+- 聚焦测试 31 个通过：`SessionForkServiceTest` 6 个（inclusive 边界与空前缀）、`AgentToolCatalogTest` 10 个（声明完备性 + Schema 三元组）、`BasicCompactionEngineTest` 10 个（交接约束请求断言）、`ToolDeclarationGuardTest` 4 个（原型名过滤 + 枚举序列化）、`ToolCatalogGatewayServiceTest` 1 个（危险工具名过滤）。
+- 全量 `mvn test` 通过：12 个 reactor 模块全部 SUCCESS，合计 2276 个测试，0 failure / 0 error / 3 skipped。
+- 本轮未新增 Maven 模块、第三方依赖或数据库表；清理了遗留的一次性批量注入脚本。

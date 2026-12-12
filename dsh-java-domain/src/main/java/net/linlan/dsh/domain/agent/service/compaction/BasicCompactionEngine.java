@@ -140,9 +140,9 @@ public class BasicCompactionEngine implements CompactionEngine {
             }
         }
 
-        String systemPrompt = "Summarize the following conversation history concisely. " +
-                "Preserve key decisions, context, and any open questions. " +
-                "The summary will replace the original messages in the session.";
+        String systemPrompt = "Summarize the conversation concisely as bullets; this summary replaces the original messages. "
+                + "Preserve: (1) unresolved tool calls; (2) resume anchors; (3) context boundaries; "
+                + "(4) key decisions and open questions.";
 
         Message summaryRequest = Message.createUser(
                 List.of(new TextBlock(summaryInput.toString())),

@@ -430,11 +430,11 @@ Java 侧不复用 Node CLI，按“官方 REST/协议优先、无法替代则不
 | Feishu | `lark-cli` + 技能 | 复用现有飞书 REST 接入，补账号注册表与插件页连接面 | 已实现 Provider |
 | WeCom | CLI 账号套件 | 企业微信开放平台 REST（应用消息/通讯录） | 已实现 Provider（替代实现） |
 | DingTalk | `dws.exe` | 钉钉开放平台 REST（`/v1.0/oauth2/accessToken`） | 已实现 Provider（替代实现） |
-| Notion | 共享 MCP 管理器 | 以 MCP 客户端接入，复用 OAuth 授权 | 待接入 |
-| Linear | 共享 MCP 管理器 | MCP 客户端 + OAuth | 待接入 |
+| Notion | 共享 MCP 管理器 | OAuth2 授权码连接器，复用账号注册表与加密缓存 | 已实现 Provider |
+| Linear | 共享 MCP 管理器 | OAuth2 授权码连接器，复用账号注册表与加密缓存 | 已实现 Provider |
 | Tencent Docs | CLI 账号套件 | 腾讯文档开放接口（能力受限） | 不接入（仅评估） |
 | Tencent Meeting | `tmeet` CLI | 腾讯会议 REST（企业自建应用） | 不接入（仅评估） |
-| MCP 账号 | `mcp-account` + OAuth | 通用 MCP 账号注册表与授权流 | 未在本版实现（契约预留） |
+| MCP 账号 | `mcp-account` + OAuth | 复用 `ConnectorAccountRegistry`/`ConnectorAccountService` 作为通用账号注册表 | 已实施 |
 
 - **账号套件**：`ConnectorAccountRegistry` + `ConnectorAccountService`，统一连接/断开/刷新与诊断；令牌只存服务端加密缓存。
 - **插件页**：`IConnectorApi` 暴露连接状态、连接入口、断开与错误诊断；前端仅拿状态，不拿令牌。
@@ -486,7 +486,7 @@ Java 侧不复用 Node CLI，按“官方 REST/协议优先、无法替代则不
 
 **测试**：`FeishuAccountProviderTest`、`WeComAccountProviderTest`、`DingTalkAccountProviderTest`、`ConnectorAccountRegistryTest`、`ConnectorAccountServiceTest`、`ConnectorApiTest`、`SpringPluginContextTest`（注册与回收）。
 
-**非目标**：Notion/Linear Provider、MCP 账号注册表、数据库持久化、多实例共享缓存。
+**非目标**：数据库持久化、多实例共享缓存。
 
 ## 3.14 分层落位清单
 
@@ -602,3 +602,75 @@ Java 侧不复用 Node CLI，按“官方 REST/协议优先、无法替代则不
 - MCP：多 server 顺序、工厂/连接部分失败、同名替换、注册回滚、工具 disposer 和应用关闭回收。
 - Session 级验收：真实 JSONL 事件存储读取旧 `office_*`，新会话仅暴露 `document_*`；中断 claim 恢复后输入仅一次；HostSettings 切换后的连续委派使用新模型。
 - 延期项不执行虚假验收：存储专项、headless preset、模型切换压力检查、根注册表和 MCP 启动等待仍待各自实施。
+
+# 五、参考源 alpha.4 增量设计（迭代四）
+
+> 基线：`dsh-v0.2.3-alpha.3`（841f76d3c5）→ `dsh-v0.2.3-alpha.4`（da0d984253），737 提交 / 4005 文件（+141102/−30538）。
+> 参考工程 `linlants/deepseek-harness` 已于 2026-12-10 快进同步。
+
+## 5.1 适用性判定与总体策略
+
+- 提交类型分布：feat 84 / fix 171 / refactor 76 / test 85 / docs 78 / perf 21 / release 2 / chore 8；packages 内目录分布：experimental 886、client 630、session 167、core 167、api 105、fs 69、llm 68、subagent 58 等。
+- **判定**：alpha.4 主体为 session 架构治理重构（data-backed Session 构造 API、移除 legacy 构造器、共享 Session fixtures、投影注册表旁挂 session data service）与桌面/实验侧扩展（CUA、remote-config、desktop 发布），**行为级净增量小**。
+- 策略：采纳 4 项（§5.2）；参考 2 项不移植、作为 §12.2 派生视图评审的上游输入（§5.3）；其余按口径排除（§5.4）。不新增 Maven 模块、第三方依赖与数据库表。
+
+## 5.2 采纳项设计
+
+### 5.2.1 Session fork inclusive-seq 语义对齐
+
+- 上游：`feat(session): fork session data at an inclusive event seq`（898bf5a364）——fork 边界由"包含事件序号"定义：读取只读会话数据声明 fork，持久化侧经 sessionData 服务实现，进程内 fork 父前缀经 readEvents 读取。
+- dsh-java 现状：`SessionForkService.fork(parentSessionId, parentPrefix, forkSessionId, cwd, agentPreset)` 由调用方显式传父前缀事件列表，`SessionHeader.forFork` 记录 `parentPrefixLen = prefix.size()`。
+- 设计：新增按 inclusive event seq 的重载 `fork(parentSessionId, inclusiveSeq, forkSessionId, cwd, agentPreset)`——内部按 seq 读取父前缀（事件 seq ≤ inclusiveSeq，即"包含"边界）后委托既有列表参数重载，语义与上游一致；列表参数重载保留，原调用方零改动（兼容不破坏）。`SessionHeader.forFork` 的 parentPrefixLen 语义即包含序号长度，无需改表结构。
+- 边界：seq ≤ 0 或越界返回空前缀（等价空 fork）；seq 超过当前最大 seq 时按实际最大截取并保留原语义（不抛错，与读端 readAll 的宽松口径一致）。
+
+### 5.2.2 工具 environmentMode 声明
+
+- 上游：`feat(tools): declare each tool's environmentMode`（a6ed4eae37）——`ToolDefinition.environmentMode: 'bound' | 'explicit' | 'independent'`；file/search/shell/run_code 读写调用所在机器（bound/explicit），planning/question/session/subagent/web 等不触机器（independent）；**运行时行为零变化**（harness 仍在宿主执行），纯元数据声明，为远程执行环境铺路。
+- dsh-java 设计：`dsh-java-types` 新增枚举 `ToolEnvironmentSupport { BOUND, EXPLICIT, INDEPENDENT }`；`ToolDefinition` 增加默认方法 `default ToolEnvironmentSupport environmentMode() { return ToolEnvironmentSupport.INDEPENDENT; }`；内置工具逐个显式声明（见落位表），插件工具（`PluginToolDefinition`/`McpToolAdapter`）默认 INDEPENDENT、可由实现覆盖。
+- 落位表（BOUND = 触本机文件系统/进程/桌面；INDEPENDENT = 不触机器）：
+
+| BOUND | INDEPENDENT |
+| --- | --- |
+| FsReadTool / FsGrepTool / FsSearchTool / FsReadImageTool / FsWriteTool / FsEditTool / StrReplaceEditorTool / ApplyPatchTool | AskUserTool / ExitPlanModeTool / TodoWriteTool / GoalTools |
+| ShellExecuteTool / LspTool / EnterWorktreeTool / TerminalTools | JobListTool / JobOutputTool / ScheduleTools |
+| CuaTool / CuaRunCodeTool / JobRunTool / JobKillTool | SkillTool / ExtensionTools / WebSearchTool / WebFetchTool / SessionSearchTool |
+| OfficeConvertTool / OfficeRenderTool / OfficeRecalculateTool（`document_*`） | SubagentTool / PluginStatusTool / McpToolAdapter / PluginToolDefinition |
+
+- INDEPENDENT 为接口默认值，未触机器的内置工具无需逐个覆写；BOUND 工具必须在实现中显式声明。
+- `ToolRegistry` 不改变注册与执行行为，声明只进工具目录（由 `all()` 暴露），不加入发给模型的 `ToolSchema`；`CuaRunCodeTool` 按上游 run_code 归 BOUND。
+
+### 5.2.3 compaction checkpoint handoff 约束保留对齐
+
+- 上游：`feat(compaction): simplify checkpoint handoff instruction` + `fix(compaction): retain checkpoint handoff constraints`——简化交接指令表述但**保留全部交接约束**。
+- dsh-java 对应：实际生成摘要请求的 `BasicCompactionEngine.compactNow()` 系统提示（不是 `ReactLoopAgent`，后者只负责触发压缩并记录日志）——对齐"简化表述、约束不减"：指令收紧为要点式，约束项（未决工具调用 unresolved tool calls、续跑锚点 resume anchors、上下文边界 context boundaries、关键决策与未决问题）逐条保留。纯提示词调整，无接口变化。
+
+### 5.2.4 session-store 工具历史声明原型名防护
+
+- 上游：`fix(session-store): guard tool history declarations against prototype names`——会话存储的工具历史声明读取时过滤 `__proto__`/`constructor`/`prototype` 等原型键，防原型链污染进入工具目录。
+- dsh-java 对应：会话事件回放构建工具声明（`tool_catalog` 读取与 JSON 反序列化入口）处增加键名白名单校验——JSON 键等于原型危险名时跳过该声明并记审计日志。Java 反序列化本身不受原型污染影响，此防护针对"声明内容入库后再导出/回放"的一致性边界。
+
+## 5.3 参考不移植（§12.2 评审输入）
+
+- **projection apply functions**（读会话状态经投影 apply 函数）与 **SessionDataService 旁挂投影注册表**：上游把"读状态"收敛为投影函数应用。作为 §12.2"派生视图评审"的上游形态参考——评审派生视图必要性时按此形态比选，本轮不移植。
+- **data-backed Session 构造 API + 共享 fixtures**：上游架构内部治理（构造器收敛、测试夹具统一），dsh-java 的 Session 构造形态不同，不移植。
+- **fork 数据服务化**：上游 fork 经 sessionData 服务实现；dsh-java 由 `SessionForkService` + `ISessionEventLogService` 承担同语义，形态差异记录不迁移。
+
+## 5.4 排除项与口径
+
+| 上游变更 | 排除理由 |
+| --- | --- |
+| CUA 全家（cua/cua-macos/cua-windows 十余项） | 桌面控制域，Java 服务端无对应（延续 alpha.2 起的 CUA 排除口径） |
+| IM bot 运行时管理（Telegram MTProto、bot QR 绑定、运行时注册） | Node 插件形态违背"REST 优先、不引入 Node CLI"；dsh-java 连接器收敛为三家取号 Provider |
+| llm-pi-ai 1.7.0/1.8.0 升级系列 | TS 适配器专属，dsh-java 自有 LLM 适配层 |
+| remote-config / desktop 发布 / packaging | desktop 侧域 |
+| sidechat 侧会话 fork | 既有口径：独立提案不纳入本次 |
+| experimental session auto-resume | 实验性 bundle |
+| agent-preset refused-profile skill | 低相关，评估后不做 |
+| `fix(llm-deepseek): INVALID_TOOL_ARGUMENTS` | dsh-java §12.3 已实现同款语义，跳过 |
+
+## 5.5 验证策略与范围
+
+- fork：inclusive 边界（首事件/末事件/越界/空 seq/最大 seq 截断）+ 既有调用方兼容回归。
+- environmentMode：内置工具声明完备性（注册表内每个工具显式或默认）、Schema 导出快照无破坏、枚举序列化。
+- 小项：checkpoint handoff 约束要点完整（文案对比测试或评审确认）、原型名过滤单测。
+- 全量：`mvn test` 回归；smoke.md 补录 alpha.4 增量回归；CHANGELOG/release-notes 补记。

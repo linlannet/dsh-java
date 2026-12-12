@@ -11,6 +11,7 @@ import net.linlan.dsh.domain.model.entity.ToolRunContext;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * 持久终端会话工具组（terminal_open/send/read/close/list）。
@@ -111,6 +112,11 @@ public final class TerminalTools {
          * @return 方法执行结果。
          */
         public Open(ITerminalPort port) { super(port); }
+        @Override
+        public ToolEnvironmentSupport environmentMode() {
+            return ToolEnvironmentSupport.BOUND;
+        }
+
         @Override public String name() { return "terminal_open"; }
         @Override public String description() {
             return "Open a persistent terminal session (interactive shell). State such as cwd and env vars " +

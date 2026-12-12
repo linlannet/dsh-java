@@ -1,5 +1,6 @@
 package net.linlan.dsh.domain.tool.fs;
 
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 import net.linlan.dsh.domain.model.entity.ToolDefinition;
 import net.linlan.dsh.domain.model.entity.ToolExecutionResult;
 import net.linlan.dsh.domain.model.entity.ToolRunContext;
@@ -59,6 +60,10 @@ public class ApplyPatchTool implements ToolDefinition {
     }
 
     @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
+    }
+
     public String name() {
         return NAME;
     }

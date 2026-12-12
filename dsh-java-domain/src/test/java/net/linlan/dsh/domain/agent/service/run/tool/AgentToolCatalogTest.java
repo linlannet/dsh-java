@@ -1,5 +1,7 @@
 package net.linlan.dsh.domain.agent.service.run.tool;
 
+import net.linlan.dsh.domain.model.entity.ToolDefinition;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 import net.linlan.dsh.domain.skill.ISkillService;
 import net.linlan.dsh.domain.storage.deliverable.adapter.port.IGitPort;
 import net.linlan.dsh.domain.skill.office.OfficeSkill;
@@ -15,6 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -35,6 +38,33 @@ class AgentToolCatalogTest {
 
         assertTrue(registry.lookup("skill").isPresent());
         assertTrue(registry.lookup("plugin_status").isPresent());
+    }
+
+    @Test
+    void builtinToolsDeclareEnvironmentModeWithoutChangingSchemas() {
+        AgentToolCatalog catalog = new AgentToolCatalog(
+                null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null);
+        var registry = catalog.createRegistry(
+                new AgentToolCatalog.AgentToolContext("agent", "session", null, null, null),
+                new InMemoryToolRegistry());
+
+        var boundTools = java.util.Set.of(
+                "fs_read", "fs_write", "fs_search", "str_replace_editor", "fs_grep", "fs_read_image",
+                "fs_edit", "apply_patch", "shell_execute", "job_run", "job_kill");
+        int checked = 0;
+        for (ToolDefinition definition : registry.all()) {
+            assertTrue(definition.environmentMode() != null, definition.name() + " 缺少 environmentMode 声明");
+            var expected = boundTools.contains(definition.name())
+                    ? ToolEnvironmentSupport.BOUND
+                    : ToolEnvironmentSupport.INDEPENDENT;
+            assertEquals(expected, definition.environmentMode(), definition.name());
+            checked++;
+        }
+        assertTrue(checked > 0);
+        assertEquals(registry.all().size(), registry.schemas().size());
+        assertTrue(registry.schemas().stream().allMatch(schema -> schema.name() != null && schema.parameters() != null));
     }
 
     @Test

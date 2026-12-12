@@ -148,6 +148,35 @@ class BasicCompactionEngineTest {
     }
 
     @Test
+    @DisplayName("压缩交接提示词保留未决工具调用、续跑锚点与上下文边界约束")
+    void checkpointHandoffPromptRetainsConstraints() throws Exception {
+        var session = newSession("s-handoff");
+        appendUser(session, "first body content");
+        appendUser(session, "second body content");
+        appendUser(session, "third body content");
+        appendUser(session, "fourth body content");
+        var capturedPrompt = new java.util.concurrent.atomic.AtomicReference<String>();
+        LlmGenerationService llm = new LlmGenerationService(stubRuntime()) {
+            @Override
+            public CompletableFuture<Message> generate(GenerateOptions options) {
+                capturedPrompt.set(options.system());
+                return CompletableFuture.completedFuture(Message.createUser(
+                        List.of(new TextBlock("handoff summary")), new MessageSource.UserSource()));
+            }
+        };
+        var engine = new BasicCompactionEngine(llm, 1L, 2);
+
+        assertNotNull(engine.compactNow(session, defaultOptions()).get());
+
+        String prompt = capturedPrompt.get();
+        assertNotNull(prompt);
+        assertTrue(prompt.contains("unresolved tool calls"));
+        assertTrue(prompt.contains("resume anchors"));
+        assertTrue(prompt.contains("context boundaries"));
+        assertTrue(prompt.contains("replaces the original messages"));
+    }
+
+    @Test
     @DisplayName("CompactionTrigger 枚举包含 PRESSURE 与 CONTEXT_OVERFLOW")
     void triggerEnumValues() {
         var values = CompactionEngine.CompactionTrigger.values();

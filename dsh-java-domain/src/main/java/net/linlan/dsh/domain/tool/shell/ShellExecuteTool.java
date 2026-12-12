@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * ShellExecuteTool 定义ShellExecute的领域工具契约。
@@ -64,6 +65,11 @@ public class ShellExecuteTool implements ToolDefinition {
         this.executor = executor;
         this.defaultCwd = defaultCwd;
         this.guard = guard == null ? new DangerousCommandGuard() : guard;
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override public String name() { return NAME; }

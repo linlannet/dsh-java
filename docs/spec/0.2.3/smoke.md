@@ -2,7 +2,8 @@
 
 - 全量回归日期：2026-11-15
 - 连接器增量日期：2026-11-28
-- 范围：迭代二（参考源平台能力对齐）+ 多渠道连接器 Provider
+- alpha.4 增量日期：2026-12-11
+- 范围：迭代二（参考源平台能力对齐）+ 多渠道连接器 Provider + 迭代四 alpha.4 增量
 - 环境：macOS / Java 17 / Maven
 
 ## 全量回归（2026-11-15）
@@ -36,6 +37,22 @@
 | Worktree 归档 | `mvn -q -pl dsh-java-domain -am test -Dtest='WorktreeArchiveCleanerTest' -Dsurefire.failIfNoSpecifiedTests=false` | 通过 |
 | WebServer 鉴权 | `mvn -q -pl dsh-java-trigger -am test -Dtest='ApiKeyAuthInterceptorTest,DefaultWebAuthProviderTest,RouteAuthResolverTest,ConnectionOriginGuardTest' -Dsurefire.failIfNoSpecifiedTests=false` | 通过 |
 | Subagent 名称链路 | `mvn -q -pl dsh-java-domain -am test -Dtest='SubagentControlToolsTest,InProcessSubagentDriverTest' -Dsurefire.failIfNoSpecifiedTests=false` | 通过 |
+
+## alpha.4 增量（2026-12-11）
+
+| 链路 | 命令 | 结果 |
+| --- | --- | --- |
+| fork inclusive seq | `mvn -pl dsh-java-case -am test -Dtest=SessionForkServiceTest -Dsurefire.failIfNoSpecifiedTests=false` | 通过（6 个测试） |
+| environmentMode / 压缩交接 / 原型名防护 | `mvn -pl dsh-java-domain -am test -Dtest=AgentToolCatalogTest,BasicCompactionEngineTest,ToolDeclarationGuardTest -Dsurefire.failIfNoSpecifiedTests=false` | 通过（24 个测试） |
+| 工具目录解析 | `mvn -pl dsh-java-infrastructure -am test -Dtest=ToolCatalogGatewayServiceTest -Dsurefire.failIfNoSpecifiedTests=false` | 通过（1 个测试） |
+| 全量回归 | `mvn test` | BUILD SUCCESS，12 个 reactor 模块全部 SUCCESS，2276 个测试，0 failure / 0 error / 3 skipped |
+
+覆盖点：
+
+1. fork 边界：seq 命中首/末事件、越界按实际最大截取、seq ≤ 0 与空父会话为空前缀、空白 ID 不落盘；父前缀在 fork 返回前批量持久化。
+2. 声明完备性：注册表内每个工具非 null（BOUND 显式或默认 INDEPENDENT），`ToolSchema` 仍为 name/description/parameters 三元组；枚举 Jackson 序列化/反序列化按名称往返。
+3. 压缩交接：摘要请求的 system 提示保留 unresolved tool calls / resume anchors / context boundaries / 未决问题约束。
+4. 原型名防护：请求头工具声明中 `__proto__`/`constructor`/`prototype` 整条跳过并记审计日志；目录解析跳过同名工具名并去重。
 
 ## 未覆盖
 

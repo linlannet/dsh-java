@@ -12,6 +12,7 @@ import net.linlan.dsh.domain.model.entity.ToolRunContext;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * 文件读取工具。
@@ -45,6 +46,11 @@ public class FsReadTool implements ToolDefinition {
      */
     public FsReadTool(IFsPort fsService) {
         this.fsService = fsService;
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override public String name() { return NAME; }

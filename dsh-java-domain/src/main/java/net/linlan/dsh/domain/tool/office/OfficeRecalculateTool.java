@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * document_recalculate 通过重新保存表格触发公式重算。
@@ -35,6 +36,11 @@ public final class OfficeRecalculateTool implements ToolDefinition {
     public OfficeRecalculateTool(IOfficeConverterPort converter, OfficeKitConfig config) {
         this.converter = Objects.requireNonNull(converter, "converter must not be null");
         this.config = Objects.requireNonNull(config, "config must not be null");
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override

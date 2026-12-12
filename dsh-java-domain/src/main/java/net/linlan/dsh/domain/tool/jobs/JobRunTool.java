@@ -15,6 +15,7 @@ import net.linlan.dsh.domain.tool.shell.ShellResult;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * {@code job_run} 工具：以后台任务方式执行 shell 命令（不阻塞当前回合）。
@@ -51,6 +52,11 @@ public class JobRunTool implements ToolDefinition {
         this.shellExecutor = shellExecutor;
         this.sessionId = sessionId;
         this.defaultCwd = defaultCwd;
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override public String name() { return "job_run"; }

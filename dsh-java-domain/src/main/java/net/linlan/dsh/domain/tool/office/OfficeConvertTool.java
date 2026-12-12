@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * document_convert 将 Office 文档转换为指定格式。
@@ -34,6 +35,11 @@ public final class OfficeConvertTool implements ToolDefinition {
     public OfficeConvertTool(IOfficeConverterPort converter, OfficeKitConfig config) {
         this.converter = Objects.requireNonNull(converter, "converter must not be null");
         this.config = Objects.requireNonNull(config, "config must not be null");
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override

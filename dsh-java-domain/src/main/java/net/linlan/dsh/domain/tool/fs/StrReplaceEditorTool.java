@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * 字符串替换编辑工具。
@@ -79,6 +80,11 @@ public class StrReplaceEditorTool implements ToolDefinition {
             return Paths.get(cwd).toAbsolutePath().normalize().resolve(p).normalize().toString();
         }
         return path;
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override public String name() { return NAME; }

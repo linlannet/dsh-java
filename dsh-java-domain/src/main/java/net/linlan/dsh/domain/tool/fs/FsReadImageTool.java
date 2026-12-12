@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * 图片读取工具（多模态）。
@@ -47,6 +48,11 @@ public class FsReadImageTool implements ToolDefinition {
      */
     public FsReadImageTool(IFsPort fsService) {
         this.fsService = fsService;
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override public String name() { return NAME; }

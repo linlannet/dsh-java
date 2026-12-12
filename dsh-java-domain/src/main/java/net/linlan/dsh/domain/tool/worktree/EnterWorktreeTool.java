@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /** enter_worktree：同名工作树存在则进入，否则通过 Git 端口创建后进入。 */
 public final class EnterWorktreeTool implements ToolDefinition {
@@ -42,6 +43,11 @@ public final class EnterWorktreeTool implements ToolDefinition {
         this.eventStore = eventStore;
         this.sessionId = sessionId;
         this.cwdRef = cwdRef;
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override

@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * document_render 将 Office 文档渲染为 PDF 预览产物。
@@ -29,6 +30,11 @@ public final class OfficeRenderTool implements ToolDefinition {
     public OfficeRenderTool(IOfficeConverterPort converter, OfficeKitConfig config) {
         this.converter = Objects.requireNonNull(converter, "converter must not be null");
         this.config = Objects.requireNonNull(config, "config must not be null");
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override

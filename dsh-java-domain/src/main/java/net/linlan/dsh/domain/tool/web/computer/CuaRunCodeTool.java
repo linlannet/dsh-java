@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import net.linlan.dsh.domain.model.entity.ToolEnvironmentSupport;
 
 /**
  * CuaRunCodeTool 为未组合 preset 的 Agent 提供 CUA 程序化入口。
@@ -30,6 +31,11 @@ public class CuaRunCodeTool implements ToolDefinition {
 
     public CuaRunCodeTool(IComputerUsePort port) {
         this.cua = new CuaTool(port);
+    }
+
+    @Override
+    public ToolEnvironmentSupport environmentMode() {
+        return ToolEnvironmentSupport.BOUND;
     }
 
     @Override

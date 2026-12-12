@@ -1,8 +1,10 @@
 package net.linlan.dsh.infrastructure.gateway;
 
+import net.linlan.dsh.domain.session.event.model.valobj.ToolDeclarationGuard;
 import net.linlan.dsh.infrastructure.gateway.dto.ToolCatalogRequestDTO;
 import net.linlan.dsh.infrastructure.gateway.dto.ToolCatalogResponseDTO;
 import java.util.LinkedHashSet;
+import java.util.List;
 import org.springframework.stereotype.Service;
 
 /**
@@ -22,6 +24,7 @@ public class ToolCatalogGatewayService {
      * @return resolved tool list
      */
     public ToolCatalogResponseDTO resolve(ToolCatalogRequestDTO request) {
-        return new ToolCatalogResponseDTO(new java.util.ArrayList<>(new LinkedHashSet<>(request.requestedTools())));
+        List<String> safeNames = ToolDeclarationGuard.sanitizeNames(request.requestedTools());
+        return new ToolCatalogResponseDTO(new java.util.ArrayList<>(new LinkedHashSet<>(safeNames)));
     }
 }
