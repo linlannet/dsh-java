@@ -816,7 +816,24 @@ Acceptance criteria：[inclusiveSeq=2 且父事件 seq=1/2/3] → [fork 前缀�
 | 31 | SDK / MCP 增量 | §9.5 | 独立 server 列表与生命周期已固化；`mcpStartupTimeoutMs` 延期 |
 | 32 | 根注册表与 time-context | §9.6 | 专项评估，不做机械移植 |
 | 33 | alpha.4 增量采纳 | §9.7 | fork inclusive seq、environmentMode、交接约束、原型名防护 |
+| 34 | Notion/Linear 能力补齐 | §10 | OAuth token 刷新 + hosted MCP 工具注册进共享工具目录 |
 
 > **参考源对齐基线**：迭代二实现对应 `dsh-v0.2.3-alpha.2`；§8.1–§8.12 覆盖至 `v0.2.2-rc.2`，§8.13–§8.21 覆盖 `v0.2.2-rc.3`~`v0.2.3-alpha.2`。迭代三已同步 `dsh-v0.2.3-alpha.3`（`841f76d3c5`），迭代四已同步 `dsh-v0.2.3-alpha.4`（`da0d984253`）；§9 中标注“已实施/已固化”的项目属于本轮验收结论；存储专项、headless preset、模型切换压力检查、根注册表与 MCP 启动等待等延期项不改变其未完成状态。
 >
 > **与 v0.2.2 修订记录的关系**：v0.2.2 修订期曾下线移动设备配对（原 `DevicePairRequest`/`DevicePairResult` 命名、`InMemoryDeviceRepository`、无开关控制）；v0.2.3 重构回归后 DTO 统一 `*DTO` 后缀、聚合建模（`DeviceCredentialAggregate`）、新增移动访问开关与单元测试。
+
+## 10. Notion / Linear 连接器能力补齐（2026-12-12）
+
+### 10.1 Business Rules
+
+1. Notion/Linear 账号授权后必须支持以 `refresh_token` 续期；无 refreshToken 时明确返回 `REFRESH_UNSUPPORTED`，不得伪造成功状态或泄漏第三方原始错误。
+2. 已连接账号的工具能力由 hosted MCP server 提供，工具以 `mcp__notion__*` / `mcp__linear__*` 注册进共享 `ToolRegistry`；账号断开或刷新失败时撤销对应工具。
+3. OAuth 令牌只作为 `Authorization: Bearer` 请求头传给 MCP 客户端，不进入状态 DTO、日志或 SSE 事件。
+4. 状态持久化、移动端与多实例共享属延期项，本版保持进程内。
+
+### 10.2 Acceptance Criteria
+
+1. [刷新] Provider 拥有 refreshToken 时成功换新令牌与过期时间，轮换后 refreshToken 写回；无 refreshToken 返回明确错误码；HTTP 失败映射为可诊断错误。
+2. [工具] Notion/Linear 账号变为 CONNECTED 后，共享工具目录出现对应 `mcp__*` 工具；DISCONNECTED 后工具被撤销；无令牌不注册。
+3. [隔离] 监听器异常或 MCP 连接失败不影响账号 connect/completeAuthorization/disconnect 的状态结果；令牌不出现在对外 DTO 与日志。
+4. [回归] 全量 `mvn clean package` 通过，新增单测覆盖刷新与桥接。

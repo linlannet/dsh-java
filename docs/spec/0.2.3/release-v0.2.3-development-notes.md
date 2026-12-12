@@ -159,3 +159,10 @@ v0.2.3 以**移动端接入**为主线，包含三块内容：
 - 聚焦测试 31 个通过：`SessionForkServiceTest` 6 个（inclusive 边界与空前缀）、`AgentToolCatalogTest` 10 个（声明完备性 + Schema 三元组）、`BasicCompactionEngineTest` 10 个（交接约束请求断言）、`ToolDeclarationGuardTest` 4 个（原型名过滤 + 枚举序列化）、`ToolCatalogGatewayServiceTest` 1 个（危险工具名过滤）。
 - 全量 `mvn test` 通过：12 个 reactor 模块全部 SUCCESS，合计 2276 个测试，0 failure / 0 error / 3 skipped。
 - 本轮未新增 Maven 模块、第三方依赖或数据库表；清理了遗留的一次性批量注入脚本。
+
+## 10. Notion / Linear 连接器能力补齐（2026-12-12）
+
+- 判定：上游 Notion/Linear 的工具体现为 hosted MCP server + 共享 OAuth/MCP 账号体系；Java 侧 0.2.3 已具备账号授权层，本轮补齐 OAuth 令牌刷新与 MCP 工具注册闭环；状态持久化/移动端/多实例保持延期。
+- 刷新：`TokenClient` 增默认 `refresh()`，Notion/Linear 的 JDK 客户端按 `grant_type=refresh_token` 实现（Notion Basic Auth、Linear 表单凭据）；Provider 产出新授予并支持 refreshToken 轮换，无 refreshToken 明确 `REFRESH_UNSUPPORTED`。
+- 工具：`ConnectorAccountService.addStatusListener` 在状态落库后通知并隔离监听器异常；`ConnectorMcpBridge` 订阅状态，CONNECTED 时从加密缓存取令牌，以 Bearer header 连接 hosted MCP 并把工具注册进共享 `ToolRegistry`，断开/失败撤销、启动恢复、同令牌幂等。令牌不进入状态 DTO 或日志。
+- 验证：聚焦测试 36 个通过（Notion 12 / Linear 11 / 账号服务 8 / Bridge 5）；全量 `mvn clean package` BUILD SUCCESS，12 个 reactor 模块全绿，2290 个测试（0 failure / 0 error / 3 skipped）。

@@ -25,16 +25,22 @@
     - `ActionCardParser`（`domain.actioncard`）解析回答内 `action-card` 代码块，新旧轮次卡片互不影响
     - 连接器领域：`ConnectorAccountRegistry`/`ConnectorAccountService`/`IConnectorAccountPort`/`IConnectorTokenCache`/`ConnectorAssessmentCatalog`；评估目录覆盖 feishu、wecom、dingtalk、notion、linear、tencent-docs、tencent-meeting，逐项给出“接入/不接入/替代实现”结论
     - 基础 bundle 增加 `upstream-skills` 行与固定元数据（`upstream-skills.repository`、`upstream-skills.commit`）；不包含下载器
+    - 工具执行环境声明：fs*/shell/lsp/terminal/cua/job_run/job_kill/`document_*` 等触本机内置工具显式声明 `BOUND`，其余沿用默认 `INDEPENDENT`；声明只进工具目录，注册、执行与模型可见 Schema 不变
+    - 压缩交接收紧为要点式提示，保留未决工具调用、续跑锚点、上下文边界与未决问题约束（`BasicCompactionEngine`）
+    - `ToolDeclarationGuard` 在请求头载荷构造边界跳过 `__proto__`/`constructor`/`prototype` 工具声明并记审计日志
+  - **dsh-java-types**：
+    - `ToolEnvironmentSupport` 枚举（`BOUND`/`EXPLICIT`/`INDEPENDENT`）与 `ToolDefinition.environmentMode()` 默认方法，对齐上游 alpha.4 工具环境元数据
   - **dsh-java-case**：
     - `MiniAppLoginUseCase`：以 `wx.login` 临时 code 调用 `jscode2session` 换取 `openid`，签发 2 小时 `mini_` 会话令牌；未配置 appid/secret 时返回 `50300`，不降级为匿名登录
     - `DevicePairingUseCase`：移动访问默认关闭，桌面端显式开启后完成配对并签发 `devt_` 令牌
-    - `SessionForkService`：要求显式父前缀，先持久化父前缀再返回共享 fork
+    - `SessionForkService`：要求显式父前缀，先持久化父前缀再返回共享 fork；新增 inclusive event seq 重载（父前缀取序号 ≤ seq 的事件），越界按实际最大截取、seq ≤ 0 与空父会话为空前缀
     - `ConnectorAccountCaseImpl` 经 `ConnectorAccountFactory` 委托领域服务，满足用例层分层约束
   - **dsh-java-infrastructure**：
     - `DeviceRepository` 内存仓储（最小闭环实现，后续可替换为数据库仓储）
     - `LocalWebService` 按异常类型分类抓取失败；`LocalTerminalPort` 清理失败抛出 `CLEANUP_FAILED`
     - `DeepSeekAuthProvider` 收敛 DeepSeek 认证；`EncryptedConnectorTokenCache` 以 AES-GCM 在进程内缓存连接器令牌；`ConnectorBeanConfig` 装配账号注册表
     - `JGitWorktree` 实现工作树状态检查、移除与 `createWorktree`
+    - `ToolCatalogGatewayService` 目录解析跳过 `__proto__`/`constructor`/`prototype` 危险工具名并去重
   - **dsh-java-trigger**：
     - `EmisOidcController`（`GET /api/emis/login|callback|me`、`POST /api/emis/logout`）：授权码 + PKCE + state，回调用 JWKS 验签 RS256 id_token，access/id_token 只存 `HttpSession`
     - `MiniAppController`（`POST /api/miniapp/login`）
@@ -128,6 +134,11 @@
   **实现收口与设计文件归档（2026-12-12）**
   - 对标参考源 `dsh-v0.2.3-alpha.4` 的实现全部收口：迭代四任务清单（§13）全勾选；仍有 14 项明确延期项（真机链路、设备凭据 DB 仓储、存储派生视图/冷归档/损坏恢复、headless preset、根工具注册表等）保持未完成状态，见 `tasks.md`
   - 归档已移除插件（CodeArts Doer）留下的设计文件：原 `.codeartsdoer/specs/` 下 5 个专项共 15 份 `design/spec/tasks` 拷贝至 `docs/spec/0.2.0/codeartsdoer/`（deploy_skip_app、plugin_registry_fix、springboot_upgrade_3_5_16）与 `docs/spec/0.2.2/codeartsdoer/`（version_linkage、sql_table_align）；`0.2.1` 的 design/spec 因 docs 已有更完整同名文件未重复归档
+
+  **Notion / Linear 连接器能力补齐（2026-12-12，迭代五）**
+  - Notion/Linear Provider 补齐 OAuth `refresh_token` 续期：`TokenClient.default refresh()` + 两个 `JdkHttpTokenClient` 的 `grant_type=refresh_token`（Notion Basic Auth / Linear 表单凭据），支持 refreshToken 轮换、明确 `REFRESH_UNSUPPORTED` 与可诊断失败码
+  - `ConnectorAccountService` 新增 `addStatusListener`，状态落库后通知且监听器异常隔离；新增 `ConnectorMcpBridge`，CONNECTED 时以 `Authorization: Bearer` 连接 hosted MCP server（`mcp.notion.com` / `mcp.linear.app`）并把远端工具注册进共享 `ToolRegistry`，断开/失败撤销、启动恢复、同令牌幂等；令牌不进入状态 DTO 或日志
+  - `spec.md` §10、`design.md` §六、`tasks.md` §14、`smoke.md` 同步；聚焦测试 36 个、全量 `mvn clean package` 2290 个（0 failure / 0 error / 3 skipped）通过。状态持久化/移动端/多实例共享仍为延期项
 
 ## 版本号：0.2.2
 - 更新日期：2026-11-02

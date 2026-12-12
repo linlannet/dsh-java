@@ -54,6 +54,15 @@
 3. 压缩交接：摘要请求的 system 提示保留 unresolved tool calls / resume anchors / context boundaries / 未决问题约束。
 4. 原型名防护：请求头工具声明中 `__proto__`/`constructor`/`prototype` 整条跳过并记审计日志；目录解析跳过同名工具名并去重。
 
+## Notion / Linear 能力补齐（2026-12-12）
+
+| 链路 | 命令 | 结果 |
+| --- | --- | --- |
+| Provider 刷新 + 账号监听器 + MCP 桥接 | `mvn -pl dsh-java-domain,dsh-java-infrastructure,plugins/dsh-connector-providers -am test -Dtest=NotionAccountProviderTest,LinearAccountProviderTest,ConnectorAccountServiceTest,ConnectorMcpBridgeTest -Dsurefire.failIfNoSpecifiedTests=false` | 通过（36 个测试） |
+| 全量回归 | `mvn clean package` | BUILD SUCCESS，12 个 reactor 模块 SUCCESS，2290 个测试，0 failure / 0 error / 3 skipped |
+
+覆盖点：refreshToken 缺失返回 REFRESH_UNSUPPORTED；刷新成功含轮换与保留旧 refreshToken；HTTP 失败映射与 5xx/429 可重试；JDK 客户端 refresh_token grant 请求体与认证头；状态监听器通知与异常隔离；Bridge 的 CONNECTED 注册（Bearer header 不泄漏）、DISCONNECTED 撤销、无令牌跳过、启动恢复、连接失败隔离与同令牌幂等。
+
 ## 未覆盖
 
 1. 真实飞书/企微/钉钉租户凭据取号未联调（需企业应用凭据与网络）。

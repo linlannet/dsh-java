@@ -65,6 +65,7 @@ mkdir -p "${PACKAGE_DIR}/bin" "${PACKAGE_DIR}/plugins" "${PACKAGE_DIR}/skills" "
 cp "${APP_JAR}" "${PACKAGE_DIR}/dsh-java.jar"
 cp "${PLUGIN_JAR}" "${PACKAGE_DIR}/plugins/sample-tools-plugin-1.0.0.jar"
 cp -R "${ROOT_DIR}/plugins/dsh-demo-plugin" "${PACKAGE_DIR}/plugins/dsh-demo-plugin"
+cp "${ROOT_DIR}/plugins/dsh-connector-providers-1.0.0.jar" "${PACKAGE_DIR}/plugins/dsh-connector-providers-1.0.0.jar"
 cp -R "${ROOT_DIR}/skills/." "${PACKAGE_DIR}/skills/"
 cp "${ROOT_DIR}/scripts/install-plugin.sh" "${PACKAGE_DIR}/bin/install-plugin.sh"
 

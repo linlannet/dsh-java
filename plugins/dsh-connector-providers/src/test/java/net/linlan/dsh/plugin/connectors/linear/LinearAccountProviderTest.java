@@ -3,6 +3,7 @@ package net.linlan.dsh.plugin.connectors.linear;
 import com.sun.net.httpserver.HttpServer;
 import net.linlan.dsh.domain.connector.ConnectorAccountException;
 import net.linlan.dsh.domain.connector.ConnectorConnection;
+import net.linlan.dsh.domain.connector.ConnectorTokenGrant;
 import org.junit.jupiter.api.Test;
 
 import java.net.InetSocketAddress;
@@ -94,6 +95,99 @@ class LinearAccountProviderTest {
                 () -> provider.completeAuthorization("code", "state"));
         assertEquals("LINEAR_TOKEN_FETCH_FAILED", ex.errorCode());
         assertTrue(ex.retryable());
+    }
+
+    @Test
+    void refreshWithoutRefreshTokenIsRejected() {
+        LinearAccountProvider provider = new LinearAccountProvider("cid", "secret", REDIRECT,
+                null, null, "read",
+                (code, redirectUri) -> new LinearAccountProvider.Token("t", null, 0),
+                () -> "s", FIXED);
+
+        ConnectorAccountException ex = assertThrows(ConnectorAccountException.class,
+                () -> provider.refresh(new ConnectorTokenGrant("old", null, null)));
+
+        assertEquals("REFRESH_UNSUPPORTED", ex.errorCode());
+    }
+
+    @Test
+    void refreshRotatesTokenAndKeepsExistingRefreshToken() {
+        LinearAccountProvider provider = new LinearAccountProvider("cid", "secret", REDIRECT,
+                null, null, "read",
+                new LinearAccountProvider.TokenClient() {
+                    @Override
+                    public LinearAccountProvider.Token exchange(String code, String redirectUri) {
+                        return new LinearAccountProvider.Token("t", null, 0);
+                    }
+
+                    @Override
+                    public LinearAccountProvider.Token refresh(String refreshToken) {
+                        assertEquals("r-old", refreshToken);
+                        return new LinearAccountProvider.Token("t-new", "r-new", 3600);
+                    }
+                },
+                () -> "s", FIXED);
+
+        ConnectorConnection conn = provider.refresh(new ConnectorTokenGrant("old", "r-old", null));
+
+        assertFalse(conn.authorizationRequired());
+        assertEquals("t-new", conn.tokenGrant().accessToken());
+        assertEquals("r-new", conn.tokenGrant().refreshToken());
+        assertEquals(Instant.parse("2026-01-01T01:00:00Z"), conn.tokenGrant().expiresAt());
+    }
+
+    @Test
+    void refreshMapsUnexpectedFailure() {
+        LinearAccountProvider provider = new LinearAccountProvider("cid", "secret", REDIRECT,
+                null, null, "read",
+                new LinearAccountProvider.TokenClient() {
+                    @Override
+                    public LinearAccountProvider.Token exchange(String code, String redirectUri) {
+                        return new LinearAccountProvider.Token("t", null, 0);
+                    }
+
+                    @Override
+                    public LinearAccountProvider.Token refresh(String refreshToken) {
+                        throw new IllegalStateException("boom");
+                    }
+                },
+                () -> "s", FIXED);
+
+        ConnectorAccountException ex = assertThrows(ConnectorAccountException.class,
+                () -> provider.refresh(new ConnectorTokenGrant("old", "r", null)));
+
+        assertEquals("LINEAR_TOKEN_REFRESH_FAILED", ex.errorCode());
+        assertTrue(ex.retryable());
+    }
+
+    @Test
+    void jdkClientRefreshSendsRefreshTokenGrant() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicReference<String> body = new AtomicReference<>();
+        server.createContext("/token", exchange -> {
+            body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] resp = "{\"access_token\":\"t-new\",\"refresh_token\":\"r-new\",\"expires_in\":3600}"
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, resp.length);
+            exchange.getResponseBody().write(resp);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/token";
+            var client = new LinearAccountProvider.JdkHttpTokenClient(url, "cid", "secret");
+
+            var token = client.refresh("r-old");
+
+            assertEquals("t-new", token.accessToken());
+            assertEquals("r-new", token.refreshToken());
+            assertTrue(body.get().contains("grant_type=refresh_token"));
+            assertTrue(body.get().contains("refresh_token=r-old"));
+            assertTrue(body.get().contains("client_id=cid"));
+            assertTrue(body.get().contains("client_secret=secret"));
+        } finally {
+            server.stop(0);
+        }
     }
 
     @Test

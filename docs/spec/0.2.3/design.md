@@ -674,3 +674,28 @@ Java 侧不复用 Node CLI，按“官方 REST/协议优先、无法替代则不
 - environmentMode：内置工具声明完备性（注册表内每个工具显式或默认）、Schema 导出快照无破坏、枚举序列化。
 - 小项：checkpoint handoff 约束要点完整（文案对比测试或评审确认）、原型名过滤单测。
 - 全量：`mvn test` 回归；smoke.md 补录 alpha.4 增量回归；CHANGELOG/release-notes 补记。
+
+## 6. Notion / Linear 连接器能力补齐（2026-12-12）
+
+### 6.1 背景与判定
+
+上游 `dsh-v0.2.3-alpha.4` 的 Notion/Linear 是共享 MCP 体系里的 connector 插件：插件只注册 MCP server、系统提示片段与账号展示，授权/令牌/状态由共享 `mcp-client` + `mcp-account` 提供，工具的真实能力来自 hosted MCP server（`https://mcp.notion.com/mcp`、`https://mcp.linear.app/mcp`）。Java 侧 0.2.3 已实现账号授权层（OAuth2 授权码、state 校验、加密缓存、REST 与 UI 状态），但缺两项闭环能力，本轮补齐；移动端/多实例状态持久化属延期项，不在本轮。
+
+### 6.2 Token 刷新
+
+- `IConnectorAccountPort.refresh(current)` 已在通用服务实现（状态过期被动刷新、显式 `/refresh` 端点）；缺的是两个 Provider 的具体刷新实现，此前继承默认 `REFRESH_UNSUPPORTED`。
+- `TokenClient` 增加 `default Token refresh(String refreshToken)`（默认抛 `REFRESH_UNSUPPORTED`，不破坏现有 lambda 注入的测试）；`JdkHttpTokenClient` 按 `grant_type=refresh_token` 实现 POST，Notion 用 Basic Auth、Linear 用表单携带 clientId/clientSecret，与各自 `exchange()` 的认证方式一致。
+- Provider 的 `refresh(current)`：无 refreshToken 明确抛 `REFRESH_UNSUPPORTED`（请重新授权）；成功时以新 accessToken 与轮换后的 refreshToken 产出 `ConnectorConnection.authorized(...)`，由 `ConnectorAccountService.apply()` 统一写回加密缓存并更新状态；`expires_in <= 0` 时 `expiresAt = null`（长期令牌）。错误码分别为 `NOTION_TOKEN_REFRESH_FAILED` / `LINEAR_TOKEN_REFRESH_FAILED`，5xx/429 标记可重试。
+
+### 6.3 MCP 工具能力
+
+- 不改 `McpServerConfig` 等公共 record；在基础设施层新增 `ConnectorMcpBridge`，把"已连接连接器账号"桥接为共享 `ToolRegistry` 中的 MCP 工具。
+- `ConnectorAccountService` 增加只读的状态监听器注册点 `addStatusListener(Consumer<ConnectorAccountStatus>)`，在状态落库后通知；不改变现有构造器与返回语义，监听器异常被隔离，不影响账号操作。
+- `ConnectorMcpBridge` 订阅状态变更：对 `notion`/`linear` 的 `CONNECTED`，从 `IConnectorTokenCache` 取 token，以 `Authorization: Bearer <accessToken>` 构造 `McpServerConfig`（streamable-http，端点为 hosted MCP URL），调用 `McpRuntime.connect()` 使 `McpBootstrap` 把远端工具以 `mcp__<connector>__<tool>` 注册进共享工具目录；`DISCONNECTED` 或刷新失败时 `disconnect()` 撤销工具。应用启动时恢复已连接账号，避免重启后工具缺失。
+- 令牌只经 headers 传入 `HttpMcpClient`，不进入日志、状态 DTO 或 SSE 事件；连接失败记录日志但不阻断连接器的账号状态变更。
+
+### 6.4 验证
+
+- Provider 单测覆盖 refreshToken 缺失、刷新成功（含轮换）、HTTP 失败映射与 JDK 客户端请求体/认证头；账号服务单测覆盖状态监听器通知与异常隔离。
+- Bridge 单测覆盖 CONNECTED 注册工具、DISCONNECTED 撤销工具、无令牌跳过、启动恢复、连接失败不影响账号状态。
+- 全量 `mvn clean package` 回归；`smoke.md`、CHANGELOG、release notes 同步。

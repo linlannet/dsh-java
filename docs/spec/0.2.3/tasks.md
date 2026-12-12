@@ -380,3 +380,15 @@
 ### 13.5 验证与归档
 - [x] 聚焦测试 31 个通过 + 全量 `mvn test` 回归：12 个 reactor 模块 SUCCESS，2276 个测试，0 failure / 0 error / 3 skipped
 - [x] `smoke.md` 补录 alpha.4 增量回归；CHANGELOG 0.2.3 分节补记；release notes 验证记录追加
+
+---
+
+## 14. Notion / Linear 连接器能力补齐（迭代五，2026-12-12）
+
+> 设计见 `design.md` §六，验收口径见 `spec.md` §十。第 3 项（状态持久化 / 移动端 / 多实例）延期，不在本轮。
+
+- [x] `TokenClient` 增加 `refresh` 默认方法；Notion/Linear `JdkHttpTokenClient` 按 `grant_type=refresh_token` 实现（各自认证方式），Provider `refresh(current)` 产出新授予并支持 refreshToken 轮换
+- [x] `ConnectorAccountService` 增加 `addStatusListener`，状态落库后通知且监听器异常隔离；不改现有构造器语义
+- [x] 新增 `ConnectorMcpBridge`：CONNECTED 时从令牌缓存取 token，以 Bearer header 连接 hosted MCP server 并把 MCP 工具注册进共享 `ToolRegistry`；DISCONNECTED/失败时撤销；启动时恢复已连接账号；同令牌幂等避免重复注册
+- [x] 单测：Provider 刷新（缺失/成功/轮换/失败映射/JDK 请求体）、账号服务监听器、Bridge 注册/撤销/无令牌/恢复/失败隔离（聚焦 36 个通过）
+- [x] 全量 `mvn clean package` 回归 BUILD SUCCESS：12 个 reactor 模块 SUCCESS，2290 个测试（0 failure / 0 error / 3 skipped）；`smoke.md`、CHANGELOG、release notes 同步

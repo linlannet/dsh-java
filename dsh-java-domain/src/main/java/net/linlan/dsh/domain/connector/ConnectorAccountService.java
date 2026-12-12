@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 /** 统一连接、OAuth 回调、断开、刷新与分类诊断。 */
 public class ConnectorAccountService {
@@ -19,6 +21,7 @@ public class ConnectorAccountService {
     private final IConnectorTokenCache tokenCache;
     private final Clock clock;
     private final Map<String, PendingAuthorization> pendingAuthorizations = new ConcurrentHashMap<>();
+    private final List<Consumer<ConnectorAccountStatus>> statusListeners = new CopyOnWriteArrayList<>();
 
     public ConnectorAccountService(ConnectorAccountRegistry registry, IConnectorTokenCache tokenCache) {
         this(registry, tokenCache, Clock.systemUTC());
@@ -28,6 +31,16 @@ public class ConnectorAccountService {
         this.registry = Objects.requireNonNull(registry, "registry");
         this.tokenCache = Objects.requireNonNull(tokenCache, "tokenCache");
         this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    /**
+     * 注册账号状态变更监听器（可选）。监听器在状态落库后同步收到通知，
+     * 单个监听器抛出的异常被隔离，不影响账号操作本身或其它监听器。
+     */
+    public void addStatusListener(Consumer<ConnectorAccountStatus> listener) {
+        if (listener != null) {
+            statusListeners.add(listener);
+        }
     }
 
     /** 发起首次连接或再次授权；已有授予在新授权成功前仍只留在原密文缓存中。 */
@@ -187,6 +200,13 @@ public class ConnectorAccountService {
 
     private ConnectorAccountStatus save(ConnectorAccountStatus status) {
         registry.saveStatus(status);
+        for (Consumer<ConnectorAccountStatus> listener : statusListeners) {
+            try {
+                listener.accept(status);
+            } catch (RuntimeException ignored) {
+                // 桥接器（如 MCP 工具注册）失败不得回滚账号状态。
+            }
+        }
         return status;
     }
 

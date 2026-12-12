@@ -104,6 +104,28 @@ public final class NotionAccountProvider implements IConnectorAccountPort {
     }
 
     @Override
+    public ConnectorConnection refresh(ConnectorTokenGrant current) {
+        requireCredentials();
+        if (current == null || current.refreshToken() == null || current.refreshToken().isBlank()) {
+            throw new ConnectorAccountException("REFRESH_UNSUPPORTED",
+                    "Notion 未返回 refresh_token，请重新授权", false);
+        }
+        try {
+            Token token = tokenClient.refresh(current.refreshToken());
+            Instant expiresAt = token.expiresInSeconds() <= 0 ? null
+                    : clock.instant().plusSeconds(token.expiresInSeconds());
+            String refreshToken = isBlank(token.refreshToken()) ? current.refreshToken() : token.refreshToken();
+            return ConnectorConnection.authorized(
+                    new ConnectorTokenGrant(token.accessToken(), refreshToken, expiresAt));
+        } catch (ConnectorAccountException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ConnectorAccountException("NOTION_TOKEN_REFRESH_FAILED",
+                    "刷新 Notion 令牌失败: " + safeMessage(e), true, e);
+        }
+    }
+
+    @Override
     public void disconnect(ConnectorTokenGrant current) {
         if (current == null || revokeClient == null) {
             return;
@@ -134,10 +156,14 @@ public final class NotionAccountProvider implements IConnectorAccountPort {
     record Token(String accessToken, String refreshToken, long expiresInSeconds) {
     }
 
-    /** 可替换的令牌交换，便于测试注入假实现。 */
+    /** 可替换的令牌交换/刷新，便于测试注入假实现。 */
     @FunctionalInterface
     interface TokenClient {
         Token exchange(String code, String redirectUri) throws Exception;
+
+        default Token refresh(String refreshToken) throws Exception {
+            throw new ConnectorAccountException("REFRESH_UNSUPPORTED", "该连接器不支持令牌刷新", false);
+        }
     }
 
     /** 可替换的授权地址构建。 */
@@ -180,15 +206,25 @@ public final class NotionAccountProvider implements IConnectorAccountPort {
 
         @Override
         public Token exchange(String code, String redirectUri) throws IOException, InterruptedException {
-            String body = OAuth2Support.formBody(
+            return post(OAuth2Support.formBody(
                     "grant_type", "authorization_code",
                     "code", code,
-                    "redirect_uri", redirectUri);
+                    "redirect_uri", redirectUri));
+        }
+
+        @Override
+        public Token refresh(String refreshToken) throws IOException, InterruptedException {
+            return post(OAuth2Support.formBody(
+                    "grant_type", "refresh_token",
+                    "refresh_token", refreshToken));
+        }
+
+        private Token post(String body) throws IOException, InterruptedException {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint))
                     .timeout(Duration.ofSeconds(10))
                     .header("Content-Type", "application/x-www-form-urlencoded")
-                    .header("Authorization", OAuth2Support.basicAuth(this.clientId, this.clientSecret))
+                    .header("Authorization", OAuth2Support.basicAuth(clientId, clientSecret))
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());

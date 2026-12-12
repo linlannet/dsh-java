@@ -117,6 +117,101 @@ class NotionAccountProviderTest {
     }
 
     @Test
+    void refreshWithoutRefreshTokenIsRejected() {
+        NotionAccountProvider provider = new NotionAccountProvider("cid", "secret", REDIRECT,
+                null, null, null,
+                (code, redirectUri) -> new NotionAccountProvider.Token("t", null, 0),
+                token -> { }, () -> "s", FIXED);
+
+        ConnectorAccountException ex = assertThrows(ConnectorAccountException.class,
+                () -> provider.refresh(new ConnectorTokenGrant("old", null, null)));
+
+        assertEquals("REFRESH_UNSUPPORTED", ex.errorCode());
+    }
+
+    @Test
+    void refreshRotatesTokenAndKeepsExistingRefreshToken() {
+        NotionAccountProvider provider = new NotionAccountProvider("cid", "secret", REDIRECT,
+                null, null, null,
+                new NotionAccountProvider.TokenClient() {
+                    @Override
+                    public NotionAccountProvider.Token exchange(String code, String redirectUri) {
+                        return new NotionAccountProvider.Token("t", null, 0);
+                    }
+
+                    @Override
+                    public NotionAccountProvider.Token refresh(String refreshToken) {
+                        assertEquals("r-old", refreshToken);
+                        return new NotionAccountProvider.Token("t-new", null, 3600);
+                    }
+                },
+                token -> { }, () -> "s", FIXED);
+
+        ConnectorConnection conn = provider.refresh(new ConnectorTokenGrant("old", "r-old", null));
+
+        assertFalse(conn.authorizationRequired());
+        assertEquals("t-new", conn.tokenGrant().accessToken());
+        assertEquals("r-old", conn.tokenGrant().refreshToken());
+        assertEquals(Instant.parse("2026-01-01T01:00:00Z"), conn.tokenGrant().expiresAt());
+    }
+
+    @Test
+    void refreshMapsUnexpectedFailure() {
+        NotionAccountProvider provider = new NotionAccountProvider("cid", "secret", REDIRECT,
+                null, null, null,
+                new NotionAccountProvider.TokenClient() {
+                    @Override
+                    public NotionAccountProvider.Token exchange(String code, String redirectUri) {
+                        return new NotionAccountProvider.Token("t", null, 0);
+                    }
+
+                    @Override
+                    public NotionAccountProvider.Token refresh(String refreshToken) {
+                        throw new IllegalStateException("boom");
+                    }
+                },
+                token -> { }, () -> "s", FIXED);
+
+        ConnectorAccountException ex = assertThrows(ConnectorAccountException.class,
+                () -> provider.refresh(new ConnectorTokenGrant("old", "r", null)));
+
+        assertEquals("NOTION_TOKEN_REFRESH_FAILED", ex.errorCode());
+        assertTrue(ex.retryable());
+    }
+
+    @Test
+    void jdkClientRefreshSendsRefreshTokenGrant() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicReference<String> body = new AtomicReference<>();
+        AtomicReference<String> authHeader = new AtomicReference<>();
+        server.createContext("/token", exchange -> {
+            body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            authHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            byte[] resp = "{\"access_token\":\"t-new\",\"refresh_token\":\"r-new\",\"expires_in\":1800}"
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, resp.length);
+            exchange.getResponseBody().write(resp);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/token";
+            var client = new NotionAccountProvider.JdkHttpTokenClient(url, "cid", "secret");
+
+            var token = client.refresh("r-old");
+
+            assertEquals("t-new", token.accessToken());
+            assertEquals("r-new", token.refreshToken());
+            assertEquals(1800, token.expiresInSeconds());
+            assertTrue(body.get().contains("grant_type=refresh_token"));
+            assertTrue(body.get().contains("refresh_token=r-old"));
+            assertTrue(authHeader.get().startsWith("Basic "));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void jdkClientExchangesCodeWithBasicAuth() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         AtomicReference<String> authHeader = new AtomicReference<>();

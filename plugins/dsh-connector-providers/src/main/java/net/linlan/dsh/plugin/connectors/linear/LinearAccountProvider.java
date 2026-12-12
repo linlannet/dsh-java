@@ -96,6 +96,28 @@ public final class LinearAccountProvider implements IConnectorAccountPort {
         }
     }
 
+    @Override
+    public ConnectorConnection refresh(ConnectorTokenGrant current) {
+        requireCredentials();
+        if (current == null || current.refreshToken() == null || current.refreshToken().isBlank()) {
+            throw new ConnectorAccountException("REFRESH_UNSUPPORTED",
+                    "Linear 未返回 refresh_token，请重新授权", false);
+        }
+        try {
+            Token token = tokenClient.refresh(current.refreshToken());
+            Instant expiresAt = token.expiresInSeconds() <= 0 ? null
+                    : clock.instant().plusSeconds(token.expiresInSeconds());
+            String refreshToken = isBlank(token.refreshToken()) ? current.refreshToken() : token.refreshToken();
+            return ConnectorConnection.authorized(
+                    new ConnectorTokenGrant(token.accessToken(), refreshToken, expiresAt));
+        } catch (ConnectorAccountException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ConnectorAccountException("LINEAR_TOKEN_REFRESH_FAILED",
+                    "刷新 Linear 令牌失败: " + safeMessage(e), true, e);
+        }
+    }
+
     private void requireCredentials() {
         if (isBlank(clientId) || isBlank(clientSecret)) {
             throw new ConnectorAccountException("LINEAR_CREDENTIALS_REQUIRED",
@@ -118,6 +140,10 @@ public final class LinearAccountProvider implements IConnectorAccountPort {
     @FunctionalInterface
     interface TokenClient {
         Token exchange(String code, String redirectUri) throws Exception;
+
+        default Token refresh(String refreshToken) throws Exception {
+            throw new ConnectorAccountException("REFRESH_UNSUPPORTED", "该连接器不支持令牌刷新", false);
+        }
     }
 
     @FunctionalInterface
@@ -146,12 +172,24 @@ public final class LinearAccountProvider implements IConnectorAccountPort {
 
         @Override
         public Token exchange(String code, String redirectUri) throws IOException, InterruptedException {
-            String body = OAuth2Support.formBody(
+            return post(OAuth2Support.formBody(
                     "client_id", clientId,
                     "client_secret", clientSecret,
                     "grant_type", "authorization_code",
                     "code", code,
-                    "redirect_uri", redirectUri);
+                    "redirect_uri", redirectUri));
+        }
+
+        @Override
+        public Token refresh(String refreshToken) throws IOException, InterruptedException {
+            return post(OAuth2Support.formBody(
+                    "client_id", clientId,
+                    "client_secret", clientSecret,
+                    "grant_type", "refresh_token",
+                    "refresh_token", refreshToken));
+        }
+
+        private Token post(String body) throws IOException, InterruptedException {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint))
                     .timeout(Duration.ofSeconds(10))

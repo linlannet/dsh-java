@@ -57,6 +57,26 @@ class ConnectorAccountServiceTest {
     }
 
     @Test
+    void statusListenersAreNotifiedAndIsolatedFromAccountOperations() {
+        MutableClock clock = new MutableClock(NOW);
+        TestTokenCache cache = new TestTokenCache();
+        FakeProvider provider = new FakeProvider("notion");
+        provider.connectResults.add(ConnectorConnection.authorized(
+                new ConnectorTokenGrant("access-1", "refresh-1", NOW.plus(Duration.ofHours(1)))));
+        ConnectorAccountService service = service(provider, cache, clock);
+        var states = new java.util.ArrayList<ConnectorAccountState>();
+        service.addStatusListener(status -> states.add(status.state()));
+        service.addStatusListener(status -> { throw new IllegalStateException("boom"); });
+
+        ConnectorAccountStatus connected = service.connect("notion");
+        ConnectorAccountStatus disconnected = service.disconnect("notion");
+
+        assertEquals(ConnectorAccountState.CONNECTED, connected.state());
+        assertEquals(ConnectorAccountState.DISCONNECTED, disconnected.state());
+        assertEquals(java.util.List.of(ConnectorAccountState.CONNECTED, ConnectorAccountState.DISCONNECTED), states);
+    }
+
+    @Test
     void oauthValidatesStateAndAllowsReauthorizationWhileConnected() {
         MutableClock clock = new MutableClock(NOW);
         TestTokenCache cache = new TestTokenCache();

@@ -4,7 +4,9 @@ import net.linlan.dsh.domain.connector.ConnectorAccountRegistry;
 import net.linlan.dsh.domain.connector.ConnectorAccountService;
 import net.linlan.dsh.domain.connector.IConnectorAccountPort;
 import net.linlan.dsh.domain.connector.IConnectorTokenCache;
+import net.linlan.dsh.infrastructure.adapter.connector.ConnectorMcpBridge;
 import net.linlan.dsh.infrastructure.adapter.connector.EncryptedConnectorTokenCache;
+import net.linlan.dsh.infrastructure.adapter.extension.McpRuntime;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -29,5 +31,13 @@ public class ConnectorBeanConfig {
     public ConnectorAccountService connectorAccountService(ConnectorAccountRegistry registry,
                                                            IConnectorTokenCache tokenCache) {
         return new ConnectorAccountService(registry, tokenCache);
+    }
+
+    @Bean
+    public ConnectorMcpBridge connectorMcpBridge(McpRuntime mcpRuntime, IConnectorTokenCache tokenCache,
+                                                 ConnectorAccountService accountService) {
+        ConnectorMcpBridge bridge = new ConnectorMcpBridge(mcpRuntime, tokenCache, accountService);
+        bridge.start();
+        return bridge;
     }
 }
