@@ -61,13 +61,16 @@
                     <skip>true</skip>
                 </configuration>
             </plugin>
+            <!-- 不使用 extensions=true：该 archetype 仅本地使用，两个发布通道均跳过。
+                 若启用 extensions，会在 GitHub 通道注入 injected-central-publishing
+                 并因缺少 central server 而失败（插件先读 server 再判 skipPublishing）。 -->
             <plugin>
                 <groupId>org.sonatype.central</groupId>
                 <artifactId>central-publishing-maven-plugin</artifactId>
                 <version>0.10.0</version>
-                <extensions>true</extensions>
                 <configuration>
                     <skipPublishing>true</skipPublishing>
+                    <publishingServerId>central</publishingServerId>
                 </configuration>
             </plugin>
         </plugins>

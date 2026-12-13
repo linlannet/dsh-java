@@ -163,14 +163,17 @@
                     </execution>
                 </executions>
             </plugin>
+            <!-- GPG 签名与 Maven Central 发布仅在 -Pcentral 通道启用，见下方 profiles -->
         </plugins>
     </build>
 
     <!--
       双通道发布：
       - 默认（mvn deploy）→ GitHub Packages（无需 GPG / Sonatype 账号）
-      - -Pcentral → Maven Central（保留原有 GPG 签名 + central-publishing 插件）
+      - -Pcentral → Maven Central（GPG 签名 + central-publishing 插件）
       两个通道都发布 source/javadoc；archetype 模块在两个通道均跳过。
+      central 插件只在 central profile 显式绑定 publish goal，顶层不启用 extensions，
+      避免 GitHub 通道被注入 injected-central-publishing 而寻找不存在的 central server。
     -->
     <profiles>
         <!-- 通道一：GitHub Packages（默认） -->
@@ -218,12 +221,32 @@
                             </gpgArguments>
                         </configuration>
                     </plugin>
-                    <!-- 发布到 Maven Central (https://central.sonatype.org/) -->
+                    <!-- 禁用默认 deploy：central 通道由 central-publishing:publish 接管，
+                         不再走 maven-deploy-plugin（该通道没有 distributionManagement）。 -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-deploy-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default-deploy</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!-- 发布到 Maven Central (https://central.sonatype.org/)。
+                         不使用 extensions=true（profile 内的 extension 不参与生命周期映射），
+                         改为在 deploy 阶段显式绑定 publish goal。 -->
                     <plugin>
                         <groupId>org.sonatype.central</groupId>
                         <artifactId>central-publishing-maven-plugin</artifactId>
                         <version>${maven.sonatype.version}</version>
-                        <extensions>true</extensions>
+                        <executions>
+                            <execution>
+                                <id>publish-to-central</id>
+                                <phase>deploy</phase>
+                                <goals><goal>publish</goal></goals>
+                            </execution>
+                        </executions>
                         <configuration>
                             <publishingServerId>central</publishingServerId>
                             <autoPublish>true</autoPublish>
