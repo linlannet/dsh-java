@@ -1320,6 +1320,11 @@ git tag -d 1.0.0
 ```
 6. 其他
 
+| 命令 | 激活的 profile | 实际发布目标 |
+| --- | --- | --- |
+| `mvn -B deploy` | `github`（默认激活） | 仅 GitHub Packages（`distributionManagement` 指向 `maven.pkg.github.com/linlannet/dsh-java`） |
+| `mvn -B -Pcentral deploy` | `central`（显式激活后 `github` 默认 profile 自动失效） | 仅 Maven Central（`default-deploy` 被设为 `none`，由 `central-publishing:publish` 在 deploy 阶段接管） |
+
 ## 版权
 
 [MIT 1.0 © dsh-java 2026](./LICENSE)
