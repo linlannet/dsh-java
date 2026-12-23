@@ -138,8 +138,8 @@ git diff --check
 
 仅在实现和对应测试实际完成后更新：
 
-- `docs/spec/0.2.3/spec.md`：记录 Document、参数错误、恢复和 Subagent 的 Java 最终语义；MCP server 行标为现有形态并固定测试；延期/不适用项保持明确状态。
-- `docs/spec/0.2.3/design.md`：补充 claim 状态转换、持久化屏障、重试 chunk 缓冲和 Subagent 路由优先级，只记录真实执行结果。
-- `docs/spec/0.2.3/tasks.md`：按最小验收项分别勾选；`apply_patch`、§12.2 存储专项、根注册表和 SDK 等待不得勾选。
-- `docs/spec/0.2.3/error-codes.md`：将已实现的 `INVALID_TOOL_ARGUMENTS` 移入正式码表，说明与 `INVALID_ARGS`、`MALFORMED_RESPONSE` 的边界；其余待接入码保持原状。
+- `docs/0.2.3/spec.md`：记录 Document、参数错误、恢复和 Subagent 的 Java 最终语义；MCP server 行标为现有形态并固定测试；延期/不适用项保持明确状态。
+- `docs/0.2.3/design.md`：补充 claim 状态转换、持久化屏障、重试 chunk 缓冲和 Subagent 路由优先级，只记录真实执行结果。
+- `docs/0.2.3/tasks.md`：按最小验收项分别勾选；`apply_patch`、§12.2 存储专项、根注册表和 SDK 等待不得勾选。
+- `docs/0.2.3/error-codes.md`：将已实现的 `INVALID_TOOL_ARGUMENTS` 移入正式码表，说明与 `INVALID_ARGS`、`MALFORMED_RESPONSE` 的边界；其余待接入码保持原状。
 - `CHANGELOG.md` 与 `release-v0.2.3-development-notes.md`：记录真实功能变化、兼容策略和验证范围，不把延期能力写成已发布。

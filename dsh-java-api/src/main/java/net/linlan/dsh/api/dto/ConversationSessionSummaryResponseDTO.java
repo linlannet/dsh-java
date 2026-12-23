@@ -5,7 +5,7 @@ import java.time.Instant;
 /**
  * 会话摘要响应对象。
  * <p>
- * 字段遵循客户端契约 v1（docs/spec/0.2.2/contract/fixtures/session-list.json）：
+ * 字段遵循客户端契约 v1（docs/0.2.2/contract/fixtures/session-list.json）：
  * {@code agentId / sessionId / title / lastMessage / modelCode / updatedAt / createdAt / workspaceId}。
  * {@code preview} 为历史字段，与 {@code lastMessage} 同值保留，避免旧客户端断裂。
  */

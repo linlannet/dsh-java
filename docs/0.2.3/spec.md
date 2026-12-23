@@ -2,7 +2,7 @@
 
 > 版本：`v0.2.3` | 主线：移动端接入（移动设备访问开关 + 设备配对重构回归 + 微信小程序登录） | 基线：v0.2.2 | 迭代二：参考源平台能力对齐（§8）
 >
-> **版本范围声明**：v0.2.3 全部设计与任务统一纳入本版本，与本规格同目录归档。四件套分别为 `docs/spec/0.2.3/spec.md`（本需求规格）、`design.md`（技术方案）、`tasks.md`（任务清单）、`release-v0.2.3-development-notes.md`（开发说明）。
+> **版本范围声明**：v0.2.3 全部设计与任务统一纳入本版本，与本规格同目录归档。四件套分别为 `docs/0.2.3/spec.md`（本需求规格）、`design.md`（技术方案）、`tasks.md`（任务清单）、`release-v0.2.3-development-notes.md`（开发说明）。
 >
 > **历史背景**：移动设备配对功能曾在 v0.2.2 修订期（2026-11-05 ~ 11-06）整体下线；v0.2.3 按**聚合建模 + DTO 命名规范 + 移动访问开关默认关闭**的新架构重构回归，并新增微信小程序登录。下线记录见 `CHANGELOG.md` v0.2.2 修订记录。
 >
@@ -353,7 +353,7 @@ C --> MP : Response<...>
 1. **版本统一升级**：根 pom、7 个模块 pom、2 个插件 pom 版本统一为 `0.2.3`。
    a. Acceptance criteria: [检查全部 pom] → [版本均为 0.2.3]
 2. **CHANGELOG 分节**：`CHANGELOG.md` 必须存在 0.2.3 分节，区分"新增"与"更新"两类记录。
-3. **四件套归档**：spec/design/tasks/release notes 归档于 `docs/spec/0.2.3/`。
+3. **四件套归档**：spec/design/tasks/release notes 归档于 `docs/0.2.3/`。
 4. **README 稳定**：README 不承载版本明细（v0.2.2 起约定），变更只进 CHANGELOG。
 
 ### **5.6.2 Exception Scenarios**

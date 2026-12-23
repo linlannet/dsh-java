@@ -102,4 +102,21 @@ class ScopedSystemPromptAssemblerWaterfallTest {
 
         assertFalse(result.system().contains("Current time: 2026-10-09"));
     }
+
+    @Test
+    @DisplayName("0.3.0：progress-updates 段落位于 persona 之后且可移除")
+    void progressUpdatesAfterPersona() throws Exception {
+        var assembler = new ScopedSystemPromptAssembler("id", "PERSONA-MARK", List.of());
+
+        var result = assembler.assemble("agent-1", null, "/tmp", List.of()).get();
+
+        assertTrue(result.system().contains(ScopedSystemPromptAssembler.PROGRESS_UPDATES_TEXT));
+        int personaPos = result.system().indexOf("PERSONA-MARK");
+        int updatePos = result.system().indexOf("Send the user a 1–2 sentence update");
+        assertTrue(personaPos >= 0 && updatePos > personaPos, "progress-updates 位于 persona 之后");
+
+        assembler.removeSection(ScopedSystemPromptAssembler.PROGRESS_UPDATES_SECTION);
+        var removed = assembler.assemble("agent-1", null, "/tmp", List.of()).get();
+        assertFalse(removed.system().contains(ScopedSystemPromptAssembler.PROGRESS_UPDATES_TEXT));
+    }
 }

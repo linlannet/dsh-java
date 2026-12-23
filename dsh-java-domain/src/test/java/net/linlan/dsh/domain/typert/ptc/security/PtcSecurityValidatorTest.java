@@ -146,4 +146,33 @@ class PtcSecurityValidatorTest {
         assertFalse(validator.validateEnv(Map.of("FORBIDDEN_KEY", "v")).valid());
         assertTrue(validator.validateScript("ok").valid());
     }
+
+    @Test
+    @DisplayName("0.3.0：disableNodeApi 拒绝模块加载与 Node 全局")
+    void disableNodeApiRejectsNodeSurface() {
+        var validator = new PtcSecurityValidator(PtcSecurityPolicy.defaultsWithNodeApiDisabled());
+
+        for (String script : new String[]{
+                "const m = require('fs')",
+                "import x from 'fs'",
+                "import('fs')",
+                "process.env.HOME",
+                "globalThis.process",
+                "new WebAssembly.Module(bytes)",
+                "eval('1+1')",
+                "Function('return 1')"
+        }) {
+            assertFalse(validator.validateScript(script).valid(), "应拒绝: " + script);
+        }
+        assertTrue(validator.validateScript("console.log('ok'); const t = setTimeout(() => {}, 10)").valid());
+    }
+
+    @Test
+    @DisplayName("disableNodeApi 默认关闭，默认策略行为不变")
+    void disableNodeApiDisabledByDefault() {
+        var policy = PtcSecurityPolicy.defaults();
+        assertFalse(policy.disableNodeApi());
+        var validator = new PtcSecurityValidator(policy);
+        assertTrue(validator.validateScript("import x from 'y'").valid());
+    }
 }

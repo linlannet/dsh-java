@@ -11,7 +11,7 @@
       "modelCode": "Deepseek-V4.1-Flash",
       "updatedAt": "2026-10-29T15:20:00Z",
       "createdAt": "2026-10-29T14:02:00Z",
-      "workspaceId": "/Users/mac/Workspace/linlannet/dsh-java"
+      "workspaceId": "/Volumes/WORK/Workspace/linlannet/dsh-java"
     },
     {
       "agentId": "agent-9fk2ls",
@@ -21,7 +21,7 @@
       "modelCode": "Deepseek-V4.1-Flash",
       "updatedAt": "2026-10-29T15:05:00Z",
       "createdAt": "2026-10-29T13:40:00Z",
-      "workspaceId": "/Users/mac/Workspace/linlannet/dsh-desktop"
+      "workspaceId": "/Volumes/WORK/Workspace/linlannet/dsh-desktop"
     }
   ]
 }

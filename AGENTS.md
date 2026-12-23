@@ -1,7 +1,7 @@
 # AGENTS.md — dsh-java
 
 ## Project
-Java 17 + Spring Boot 3.5.16 **Agent Harness** (ReAct loop, tools, approvals, plugins, connector accounts/OAuth, event sourcing). Version 0.2.3.
+Java 17 + Spring Boot 3.5.16 **Agent Harness** (ReAct loop, tools, approvals, plugins, connector accounts/OAuth, event sourcing). Version 0.3.0.
 
 ## Layout
 - `dsh-java-domain` models, events, ports
@@ -40,5 +40,6 @@ Dependency direction: `trigger -> api <- case -> domain`, `infrastructure` imple
 ## Key Docs
 - `README.md`, `README.en.md`
 - `docs/md/java-plugin-development.md`
-- `docs/spec/0.2.3/`
+- `docs/0.2.3/`
+- `docs/0.3.0/`
 - `llms.txt`

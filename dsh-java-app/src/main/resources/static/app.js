@@ -197,7 +197,7 @@ const state = {
   connectorBusy: null,
   // v11: 审批队列
   pendingApprovals: [],
-  // 契约 v1（docs/spec/0.2.2/contract）：待回答提问，形状 RuntimeQuestion{questionId, agentId, questions[], createdAt}
+  // 契约 v1（docs/0.2.2/contract）：待回答提问，形状 RuntimeQuestion{questionId, agentId, questions[], createdAt}
   pendingQuestions: [],
   // v11: 侧边面板
   activePanel: null, // 'todos' | 'plan' | 'goal' | 'trajectory' | 'subagents' | 'deliverables' | 'jobs' | 'recall' | null
@@ -721,7 +721,7 @@ function renderSidebar() {
   brand.appendChild(icon('brand', 'brand-mark'));
   const brandCopy = el('div', { class: 'brand-copy' });
   const brandTitle = el('div', { class: 'brand-title' }, 'HARNESS');
-  brandTitle.appendChild(el('span', { class: 'brand-version' }, 'v0.2.3'));
+  brandTitle.appendChild(el('span', { class: 'brand-version' }, 'v0.3.0'));
   brandCopy.appendChild(brandTitle);
   brandCopy.appendChild(el('div', { class: 'brand-subtitle' }, 'Java Console'));
   brand.appendChild(brandCopy);
@@ -2384,7 +2384,7 @@ function stopApprovalPolling(sess) {
 // ═══════════════════════════════════════════
 // P1: 历史消息加载
 // ═══════════════════════════════════════════
-// 契约 v1（docs/spec/0.2.2/contract/fixtures/session-timeline.json）：
+// 契约 v1（docs/0.2.2/contract/fixtures/session-timeline.json）：
 // 归一化消息含 id / createdAt / reasoning / toolName / callId / arguments / result / status / durationMs / attribution。
 // 后端当前时间字段为 occurredAt，这里做兼容映射（createdAt 优先）。
 function normalizeTimelineMessage(m) {
@@ -6476,7 +6476,7 @@ async function sendWithRetry(sess, text, assistantMsg, startTime, firstChunkTime
               if (state.currentSessionId === sess.agentId) updateStreamingMessage(assistantMsg);
             } else if (eventType === 'step_break' || eventType === 'tool') {
               // 工具调用事件（独立 SSE 事件）。
-              // 契约 v1（docs/spec/0.2.2/contract）统一事件名含 `tool`；后端当前仍推 `step_break`，两者兼容处理。
+              // 契约 v1（docs/0.2.2/contract）统一事件名含 `tool`；后端当前仍推 `step_break`，两者兼容处理。
               // 完成当前 assistant 消息 → 插入工具卡片 → 创建新的 streaming 消息
               receivedChunks = true;
               stopWaitTimer(sess);

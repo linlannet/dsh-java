@@ -15,13 +15,13 @@ Key capabilities:
 - REST + SSE protocol; H2 standalone, MySQL, Docker Compose
 
 Tech stack: Java 17, Spring Boot 3.5.16, MyBatis, Maven
-Version: 0.2.3
+Version: 0.3.0
 Repository: https://github.com/linlannet/dsh-java
-Related repositories: dsh-java-plugins, dsh-desktop, dsh-mobile, dsh-java-release
+Related repositories: dsh-java-plugins, dsh-desktop, dsh-mobile, dsh-rust, dsh-java-release
 
 Build: `mvn clean package -DskipTests`
 Test:  `mvn test`
-Run:   `java -jar dsh-java-app/target/dsh-java-app-0.2.3-exec.jar --spring.profiles.active=standalone`
+Run:   `java -jar dsh-java-app/target/dsh-java-app-0.3.0-exec.jar --spring.profiles.active=standalone`
 Console: http://127.0.0.1:8090
 
 Module map:
@@ -37,5 +37,6 @@ Module map:
 Docs:
 - README.md / README.en.md
 - docs/md/java-plugin-development.md
-- docs/spec/0.2.3/
+- docs/0.2.3/
+- docs/0.3.0/
 - AGENTS.md

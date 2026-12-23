@@ -6,7 +6,7 @@
 >
 > **平台能力对齐补充**：除 §5.1–§5.9 飞书主线外，v0.2.2 还包含与参考源 `refer_source/deepseek-harness/docs/upgrade-guide/v0.2.2-alpha.2/` 升级指南对齐的平台能力——**LLM 请求用途声明（purpose）、调度工具组、调度宿主全域**，详见 **§7** 与数据约束 **§6.8 / §6.9**。其中调度在 standalone 模式仍为**内存实现**，无需新增数据库迁移。
 >
-> **版本范围声明**：本次飞书接入的**全部设计与任务**统一纳入 **v0.2.2**，并与本规格同目录归档。四件套内容分别为 `docs/spec/0.2.2/spec.md`（本需求规格）、`design.md`（技术方案，由后续设计阶段产出）、`tasks.md`（任务清单，由后续任务阶段产出）、`release-v0.2.2-development-notes.md`（开发说明，随实现产出）。前端管理界面、客户端契约（`docs/spec/0.2.2/contract/`）与架构图（`docs/spec/0.2.2/dsh-java-architecture.drawio`）同属 v0.2.2 版本范围。
+> **版本范围声明**：本次飞书接入的**全部设计与任务**统一纳入 **v0.2.2**，并与本规格同目录归档。四件套内容分别为 `docs/0.2.2/spec.md`（本需求规格）、`design.md`（技术方案，由后续设计阶段产出）、`tasks.md`（任务清单，由后续任务阶段产出）、`release-v0.2.2-development-notes.md`（开发说明，随实现产出）。前端管理界面、客户端契约（`docs/0.2.2/contract/`）与架构图（`docs/0.2.2/dsh-java-architecture.drawio`）同属 v0.2.2 版本范围。
 >
 > **依赖新增声明**：v0.2.2 为飞书接入新增第三方依赖组——`com.larksuite.oapi:oapi-sdk:2.8.3` 与 `com.larksuite.oapi:larksuite-oapi-shaded-protobuf:2.4.6`（两者传递引入 `jackson 2.17.2`、`gson 2.10.1`）。除此之外不引入其他新增第三方依赖，**不新增 Maven 模块**。
 >
@@ -662,7 +662,7 @@ Cred --> UC : 密钥或空
    a. Acceptance criteria: [检查根 pom modules] → [模块列表不新增]
 5. **依赖新增声明**：飞书依赖必须在根 pom 统一声明并仅新增 SDK 与 shaded-protobuf 两组。
    a. Acceptance criteria: [检查依赖树] → [新增项仅为 larksuite oapi-sdk 与其 shaded-protobuf（含其传递依赖）]
-6. **开发说明归档**：v0.2.2 开发说明必须归档为 `docs/spec/0.2.2/release-v0.2.2-development-notes.md`，与四件套同目录。
+6. **开发说明归档**：v0.2.2 开发说明必须归档为 `docs/0.2.2/release-v0.2.2-development-notes.md`，与四件套同目录。
    a. Acceptance criteria: [发布 v0.2.2] → [四件套与开发说明齐备于同一目录]
 7. **CHANGELOG 分模块记录**：`CHANGELOG.md` 必须按 app/trigger/api/case/domain/infrastructure/types 分节记录 v0.2.2 变更。
    a. Acceptance criteria: [查看 CHANGELOG] → [存在 0.2.2 分节并按模块记录]
@@ -915,6 +915,6 @@ UI --> Ops : 刷新展示
 | 11 | 调度工具组 | §7.2 | `schedule_create/list/view/edit` 四工具、子 agent 拦截 `subagent_session` |
 | 12 | 调度宿主全域 | §7.3 / §6.8 | `ScheduleRecord` 宿主范围按 id 管理、`ScheduleTiming` 带类型、`RRule` 解析 |
 
-> **版本归档约定**：本规格与后续 `design.md`、`tasks.md`、`release-v0.2.2-development-notes.md` 统一归档于 `docs/spec/0.2.2/`，与 `contract/`（客户端契约）及 `dsh-java-architecture.drawio`（架构图）同属 v0.2.2 版本范围。
+> **版本归档约定**：本规格与后续 `design.md`、`tasks.md`、`release-v0.2.2-development-notes.md` 统一归档于 `docs/0.2.2/`，与 `contract/`（客户端契约）及 `dsh-java-architecture.drawio`（架构图）同属 v0.2.2 版本范围。
 >
 > **与既有能力的关系**：本组件复用既有**凭据 seam**（`domain/credentials`、`CredentialRef`、`ICredentialProviderPort`）、**API Key 鉴权拦截**、**Agent 流式用例**（`IAgentUseCase.sendMessageStreaming`）、**迁移机制**（Spring SQL Init + `SchemaMigrationRunner`）与**控制台外壳**。所有新增端口/聚合/值对象落于 domain，用例落于 case，控制器落于 trigger，SDK 适配器落于 infrastructure，**不新增 Maven 模块**，依赖方向保持基础设施→领域。

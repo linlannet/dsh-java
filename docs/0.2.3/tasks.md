@@ -2,7 +2,7 @@
 
 > 版本：`v0.2.3` | 基线：v0.2.2 | 架构：DDD 六边形架构（Maven 多模块 / Spring Boot 3.5.16 / Java 17）
 >
-> 本清单将 `docs/spec/0.2.3/spec.md` 的 §5.1–§5.7 能力领域与 `design.md` 的分层落位、接口清单转化为可执行、可验收的编码任务。
+> 本清单将 `docs/0.2.3/spec.md` 的 §5.1–§5.7 能力领域与 `design.md` 的分层落位、接口清单转化为可执行、可验收的编码任务。
 >
 > 主线为**移动端接入**：移动设备访问开关（默认关闭）+ 设备配对重构回归（DTO 规范化 + 聚合建模）+ 微信小程序登录（jscode2session）+ `devt_` 拦截校验恢复 + AI 可发现性文档。
 >
@@ -140,7 +140,7 @@
 - [ ] 小程序真机链路：`wx.login` → `/api/miniapp/login` → 会话令牌使用（依赖真机与微信凭据配置）
 
 ### 9.3 四件套归档
-- [x] 归档四件套（`spec.md`/`design.md`/`tasks.md`/`release-v0.2.3-development-notes.md`）于 `docs/spec/0.2.3/`；验收：四件套齐备
+- [x] 归档四件套（`spec.md`/`design.md`/`tasks.md`/`release-v0.2.3-development-notes.md`）于 `docs/0.2.3/`；验收：四件套齐备
 - [x] `CHANGELOG.md` 0.2.3 分节补充完成（新增/更新分类）
 - [ ] 0.2.3 开发说明中"验证结论"章节随真机验证补齐
 
@@ -229,7 +229,7 @@
 ### 11.12 测试、文档与发布治理
 - [x] 各能力域补充单元测试与 ArchUnit 回归；验收：`mvn test` 全绿 —— 新增/更新 11.1–11.11 相关测试类，`mvn test` exit 0，既有 ArchUnit 规则随全量回归通过
 - [x] 更新 `CHANGELOG.md` 0.2.3 迭代二分节（新增/更新/破坏性变更）；验收：旧→新错误码映射表 —— 迭代二补「变更分类」三段，旧→新错误码映射表位于同节
-- [x] 更新 `llms.txt`、`AGENTS.md` 与 `docs/md/` 相关说明；验收：版本与命令一致 —— 版本号与 jar 名统一为 `0.2.3`，spec 路径改为 `docs/spec/0.2.3/`，`ai-discoverability.md` 同步 release bundle 版本
+- [x] 更新 `llms.txt`、`AGENTS.md` 与 `docs/md/` 相关说明；验收：版本与命令一致 —— 版本号与 jar 名统一为 `0.2.3`，spec 路径改为 `docs/0.2.3/`，`ai-discoverability.md` 同步 release bundle 版本
 - [x] 端到端冒烟：Office 转换、Worktree 归档、WebServer 鉴权、Subagent 名称链路；验收：冒烟记录归档 —— 记录见 [smoke.md](smoke.md)，四条链路与 `mvn test` 均通过
 
 ### 11.13 会话 fork、压缩摘要与冷会话查询

@@ -63,6 +63,15 @@
 
 覆盖点：refreshToken 缺失返回 REFRESH_UNSUPPORTED；刷新成功含轮换与保留旧 refreshToken；HTTP 失败映射与 5xx/429 可重试；JDK 客户端 refresh_token grant 请求体与认证头；状态监听器通知与异常隔离；Bridge 的 CONNECTED 注册（Bearer header 不泄漏）、DISCONNECTED 撤销、无令牌跳过、启动恢复、连接失败隔离与同令牌幂等。
 
+## 参考源 0.3.0-rc.4 内核对齐（2026-12-23）
+
+| 链路 | 命令 | 结果 |
+| --- | --- | --- |
+| fork 已存储截点 / 问答超时 / PTC disableNodeApi / progress-updates 提示 | `mvn -q -o -pl dsh-java-domain,dsh-java-case -am test -Dtest='PtcSecurityValidatorTest,InMemoryUserQuestionGatewayTest,ScopedSystemPromptAssemblerWaterfallTest,SessionForkServiceTest' -Dsurefire.failIfNoSpecifiedTests=false` | 通过（41 个测试） |
+| 全量回归 | `mvn -o test` | BUILD SUCCESS，12 个 reactor 模块 SUCCESS，2302 个测试，0 failure / 0 error / 3 skipped |
+
+覆盖点：inclusive seq 截点必须为父已存储事件（越界/负数/空父/崩溃补写事件拒绝且不落盘）；显式前缀数量与内容须等于父已存储前缀；阻塞提问 `BAD_TIMEOUT`/`ASK_TIMED_OUT` 与迟到回答拒绝、`holdTimeout`/`watchTimeout`；disableNodeApi 拒绝 Node 模块与全局、放行 console/定时器；progress-updates 段落位于 persona 之后且可移除。
+
 ## 未覆盖
 
 1. 真实飞书/企微/钉钉租户凭据取号未联调（需企业应用凭据与网络）。

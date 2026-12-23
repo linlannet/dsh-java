@@ -29,8 +29,22 @@ public final class PtcSecurityValidator {
                 return ValidationResult.fail("script contains blocked pattern: " + pattern);
             }
         }
+        if (policy.disableNodeApi()) {
+            for (String pattern : NODE_API_BLOCKED_PATTERNS) {
+                if (script.contains(pattern)) {
+                    return ValidationResult.fail("node api disabled: script contains blocked pattern: " + pattern);
+                }
+            }
+        }
         return ValidationResult.ok();
     }
+
+    /**
+     * disableNodeApi=true 时禁用的 Node/模块/字符串代码生成表面。
+     */
+    private static final java.util.List<String> NODE_API_BLOCKED_PATTERNS = java.util.List.of(
+            "require(", "require (", "import ", "import(", "import{", "process.", "process[",
+            "globalThis", "WebAssembly", "eval(", "Function(");
 
     public ValidationResult validateEnv(Map<String, Object> env) {
         if (env == null || env.isEmpty()) {

@@ -31,6 +31,17 @@ public class ScopedSystemPromptAssembler implements SystemPromptAssembler {
      */
     public static final int PERSONA_ORDER = 0;
 
+    /** 进度更新段落名称，对齐上游 dsh-progress-updates（behavior:progress-updates）。 */
+    public static final String PROGRESS_UPDATES_SECTION = "behavior:progress-updates";
+
+    /** 进度更新段落紧随人设之后。 */
+    public static final int PROGRESS_UPDATES_ORDER = 1;
+
+    /** 进度更新模型指引固定文本。 */
+    public static final String PROGRESS_UPDATES_TEXT =
+            "Send the user a 1–2 sentence update before starting and at natural checkpoints "
+                    + "so they can follow along. Say what you just found or finished, and what you're doing next.";
+
     // ── Global registry ──────────────────────────────────────────
     private final Map<String, PromptSection> sections = new LinkedHashMap<>();
     private final Map<String, PromptContext> contexts = new LinkedHashMap<>();
@@ -61,6 +72,7 @@ public class ScopedSystemPromptAssembler implements SystemPromptAssembler {
         // Register fixed sections
         registerSection(new PromptSection("harness:identity", -100, this.harnessIdentity));
         registerSection(new PromptSection(PERSONA_SECTION, PERSONA_ORDER, this.persona));
+        registerSection(new PromptSection(PROGRESS_UPDATES_SECTION, PROGRESS_UPDATES_ORDER, PROGRESS_UPDATES_TEXT));
     }
 
     /**

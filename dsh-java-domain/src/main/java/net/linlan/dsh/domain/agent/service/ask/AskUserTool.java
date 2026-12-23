@@ -194,6 +194,9 @@ public class AskUserTool implements ToolDefinition {
 
             return CompletableFuture.completedFuture(
                     ToolExecutionResult.ok(List.of(new TextBlock(resultJson))));
+        } catch (UserQuestionError e) {
+            return CompletableFuture.completedFuture(
+                    ToolExecutionResult.fail(e.getMessage(), e.errorCode()));
         } catch (Exception e) {
             return CompletableFuture.completedFuture(
                     ToolExecutionResult.fail("ask_user_question failed: " + e.getMessage(), "EXECUTION_ERROR"));

@@ -13,7 +13,7 @@
       "enabled": true,
       "agentBaseId": "feishu-agent",
       "channelCode": null,
-      "cwd": "/Users/mac/Workspace/linlannet/dsh-java",
+      "cwd": "/Volumes/WORK/Workspace/linlannet/dsh-java",
       "groupRequireMention": true,
       "connectionState": "CONNECTED",
       "lastError": null,

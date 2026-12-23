@@ -48,11 +48,21 @@ public interface UserQuestionGateway {
 
     /**
      * UserQuestionRequest 表示UserQuestionRequest问题请求。
+     *
+     * @param questions 问题列表
+     * @param agentId   发起提问的 Agent ID
+     * @param timeoutMs 可选的阻塞等待时长（毫秒）；为空时使用网关默认时长
      */
     record UserQuestionRequest(
             List<Question> questions,
-            String agentId
-    ) {}
+            String agentId,
+            Long timeoutMs
+    ) {
+        /** 兼容未显式指定阻塞时长的调用方。 */
+        public UserQuestionRequest(List<Question> questions, String agentId) {
+            this(questions, agentId, null);
+        }
+    }
 
     /**
      * Answer 表示Answer。

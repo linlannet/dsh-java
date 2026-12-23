@@ -9,7 +9,7 @@
 
 # 一、需求与存量功能关系分析
 
-本章节基于仓库实际扫描（`/Users/mac/Workspace/linlannet`）核验 spec.md 的结论。核验发现 **2 处需修正项**，已在表格后标注。
+本章节基于仓库实际扫描（`/Volumes/WORK/Workspace/linlannet`）核验 spec.md 的结论。核验发现 **2 处需修正项**，已在表格后标注。
 
 ## 1.1 需求功能与存量功能对比
 
@@ -33,7 +33,7 @@
 |---------|---------|---------|---------|
 | 内嵌构件版本一致性 | desktop copy 脚本已引用 0.2.2，但版本声明仍为 0.2.1 | 输入：声明版本 0.2.1 vs 实际构件 0.2.2；边界：App.tsx 构建标识仍为 `20261015-0.2.1-alpha.3` | 统一 4 个声明载体 + 内嵌 JAR 至 0.2.2（见 2.1.3） |
 | 发布包数据库副本同步 | release 内置 `db/dsh_java.sql` 副本仅 24 张表，缺 0.2.2 新增 `feishu_bot` | 主工程 schema 已达 31 张表 | **新增改动点**：按"下游存在主工程副本"规则纳入可选同步项（见 2.1.3、2.4） |
-| 契约夹具版本化引用 | mobile 注释仍指旧路径 `docs/spec/contract/fixtures`，主工程已改为 `docs/spec/0.2.2/contract/fixtures` | 目录结构已版本化，新增 `feishu-bots.json` | 修正引用路径并评估是否同步新增夹具（见 2.4.6/2.4.7） |
+| 契约夹具版本化引用 | mobile 注释仍指旧路径 `docs/spec/contract/fixtures`，主工程已改为 `docs/0.2.2/contract/fixtures` | 目录结构已版本化，新增 `feishu-bots.json` | 修正引用路径并评估是否同步新增夹具（见 2.4.6/2.4.7） |
 | 版本声明一致性校验 | 各工程 CHANGELOG 版本位与 pom 存在偏差（ontology CHANGELOG 为 `0.2.1-2`，pom 为 `0.2.1`） | 多版本声明冲突场景 | 纳入一致性校验与"待统一"登记（见 2.1.3） |
 
 ### 1.1.3 需要新增的功能或接口
@@ -315,7 +315,7 @@ stop
 
 | 改动项 | 文件类型 | 路径 | 数量 | 说明 |
 |--------|---------|------|------|------|
-| 契约夹具引用路径 | kotlin | `dsh-mobile/shared/src/commonTest/.../DshContractTest.kt:16` | 1~2 处 | 路径由 `docs/spec/contract/fixtures` 修正为 `docs/spec/0.2.2/contract/fixtures` |
+| 契约夹具引用路径 | kotlin | `dsh-mobile/shared/src/commonTest/.../DshContractTest.kt:16` | 1~2 处 | 路径由 `docs/spec/contract/fixtures` 修正为 `docs/0.2.2/contract/fixtures` |
 | 新增夹具镜像 | kotlin | 同上（如需覆盖 `feishu-bots.json`） | 0~1 处 | `contractVersion` 未变更时可不新增 |
 | 回归验证 | —— | REST + SSE 契约测试 | 1 轮 | 执行 `DshContractTest`，确认 `contractVersion=1` 未破坏 |
 
@@ -537,7 +537,7 @@ VersionDeclaration "0..*" --> "1" ConsistencyReport : 校验输入
 | 3 | desktop 版本基线不一致 | **统一升至 0.2.2**：4 个声明载体（package.json/Cargo.toml/tauri.conf.json/App.tsx/UpdateStatusBadge.tsx）全部由 0.2.1 升至 0.2.2，与已内嵌的 0.2.2 构件对齐。 | spec §4.5.3、§5.4.1.5 |
 | 4 | 发布渠道范围 | **双渠道**：契约包/插件瘦 JAR → Maven Central；桌面/移动安装包 → GitHub Releases；release dist → GitHub Releases/内部归档。默认两条路径都覆盖。 | spec §3.2、§6.1 |
 | 5 | 主工程新增表/配置的下游同步 | **默认不强制同步**（`db.sync.enabled=false`）。但 release 存在主工程副本 `db/dsh_java.sql`，故将其列为**可选同步项**：如 release 以 standalone/H2 交付，则应补 `feishu_bot` 表以与主工程 schema（31 表）一致。 | spec §5.3.4、§5.3.3.1 |
-| 6 | 契约夹具的版本化 | **采用版本化目录**：mobile 引用修正为 `docs/spec/0.2.2/contract/fixtures`（与 desktop `contract.test.ts` 一致）；`contractVersion` 未变更时夹具可不新增镜像，如后续契约升级需固化到对应版本目录。 | spec §5.1.1.4、存量 desktop 测试实践 |
+| 6 | 契约夹具的版本化 | **采用版本化目录**：mobile 引用修正为 `docs/0.2.2/contract/fixtures`（与 desktop `contract.test.ts` 一致）；`contractVersion` 未变更时夹具可不新增镜像，如后续契约升级需固化到对应版本目录。 | spec §5.1.1.4、存量 desktop 测试实践 |
 | 7 | 版本位口径 | **本期不修订**，维持 0.2.2 补丁位；但追加设计建议：自 0.3.0 起，凡含新增公开能力（如飞书接入）或新增模块，应改用次版本位（y），以消除后续判定歧义。 | spec §2、§5.2.3.2 |
 | 8 | groupId / 包路径差异 | **以仓库实际为准**：groupId = `net.linlan.dsh`、base package = `net.linlan.dsh`。历史上下文所述 `com.howai` / `com.howai.dsh` 视为过时，不适用于本次及后续联动升级。 | 实测 `dsh-java/pom.xml:6` 及各模块 pom |
 

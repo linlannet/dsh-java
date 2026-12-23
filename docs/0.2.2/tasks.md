@@ -2,7 +2,7 @@
 
 > 版本：`v0.2.2` | 基线：v0.2.1 | 架构：DDD 六边形架构（Maven 多模块 / Spring Boot 3.5.16 / Java 17）
 >
-> 本清单将 `docs/spec/0.2.2/spec.md` 的 **§5.1–§5.9 九大能力领域**、**§7 平台能力对齐**与 **§6 数据约束（含 §6.8/§6.9）**、`docs/spec/0.2.2/design.md` 的全部分层落位、接口清单、数值参数转化为可执行、可验收的编码任务。
+> 本清单将 `docs/0.2.2/spec.md` 的 **§5.1–§5.9 九大能力领域**、**§7 平台能力对齐**与 **§6 数据约束（含 §6.8/§6.9）**、`docs/0.2.2/design.md` 的全部分层落位、接口清单、数值参数转化为可执行、可验收的编码任务。
 >
 > 主线为**飞书（Feishu / Lark）Bot WebSocket 长连接接入与 IM 会话渠道打通**：
 > - **接入方式**：飞书官方 SDK WebSocket 长连接（`com.lark.oapi.ws.Client` + `EventDispatcher`），**无 HTTP webhook**；出站 IM v1 create/update（文本、就地编辑、Markdown 卡片）；入站事件 `im.message.receive_v1`。
@@ -203,8 +203,8 @@
 > 依赖：1/2（版本与迁移） ｜ 覆盖：§5.8.6、§5.8.7、design §2.10 ｜ 完成状态：待办
 
 ### 12.1 开发说明与四件套归档
-- [x] （**可选，本阶段另行处理**）产出 `release-v0.2.2-development-notes.md`，记录飞书接入设计、依赖体积增量、已知限制；验收：与四件套同目录归档；依赖：全部实现完成 —— `docs/spec/0.2.2/release-v0.2.2-development-notes.md`
-- [x] 归档四件套（`spec.md`/`design.md`/`tasks.md`/`release-v0.2.2-development-notes.md`）于 `docs/spec/0.2.2/`，与 `contract/`、`dsh-java-architecture.drawio` 同目录；验收：四件套齐备（§5.8.6）；依赖：12.1 —— `docs/spec/0.2.2/`
+- [x] （**可选，本阶段另行处理**）产出 `release-v0.2.2-development-notes.md`，记录飞书接入设计、依赖体积增量、已知限制；验收：与四件套同目录归档；依赖：全部实现完成 —— `docs/0.2.2/release-v0.2.2-development-notes.md`
+- [x] 归档四件套（`spec.md`/`design.md`/`tasks.md`/`release-v0.2.2-development-notes.md`）于 `docs/0.2.2/`，与 `contract/`、`dsh-java-architecture.drawio` 同目录；验收：四件套齐备（§5.8.6）；依赖：12.1 —— `docs/0.2.2/`
 
 ### 12.2 SQL 三方口径一致性校验
 - [x] 运行 `scripts/check-sql-parity.sh`：校验 `schema.sql` 与 `docs/dev-ops/mysql/sql/dsh_java.sql` 表集合差为 0、`db/migration/*.sql ⊆` 两者并集、`README.md`/`README.en.md` 声明表数 == `schema.sql` 表数（== 31）；验收：脚本退出码为 0；依赖：2.1 —— `scripts/check-sql-parity.sh`

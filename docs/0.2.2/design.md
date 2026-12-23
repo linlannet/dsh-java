@@ -2,7 +2,7 @@
 
 > 版本：`v0.2.2` | 基线：v0.2.1 | 架构：DDD 六边形架构（Maven 多模块 / Spring Boot 3.5.16 / Java 17）
 >
-> 本文档将 `docs/spec/0.2.2/spec.md` 中 **§5.1–§5.9 九大能力领域**、**§7 平台能力对齐**与 **§6 数据约束（含 §6.8/§6.9）** 的 EARS 需求转化为技术实现方案，主线为**飞书（Feishu / Lark）Bot WebSocket 长连接接入与 IM 会话渠道打通**；第三章补充与参考源 v0.2.2-alpha.2 升级项对齐的平台能力设计。
+> 本文档将 `docs/0.2.2/spec.md` 中 **§5.1–§5.9 九大能力领域**、**§7 平台能力对齐**与 **§6 数据约束（含 §6.8/§6.9）** 的 EARS 需求转化为技术实现方案，主线为**飞书（Feishu / Lark）Bot WebSocket 长连接接入与 IM 会话渠道打通**；第三章补充与参考源 v0.2.2-alpha.2 升级项对齐的平台能力设计。
 >
 > 约束前提（沿用 spec §1.4 / §4.5 与命名隔离声明）：
 > 1. **不新增 Maven 模块**，飞书相关类全部落在既有 6 个模块（domain / api / case / infrastructure / trigger / app）内，依赖方向保持"基础设施 → 领域"。
@@ -1337,7 +1337,7 @@ CREATE TABLE IF NOT EXISTS feishu_bot (
 - app：新增 `feishu_bot` 迁移脚本、`schema.sql` 追补、控制台面板、README 表数更新。
 - types：本版本无变更。
 
-**四件套归档**：`docs/spec/0.2.2/` 齐备 `spec.md`、`design.md`、`tasks.md`、`release-v0.2.2-development-notes.md`，与 `contract/`、`dsh-java-architecture.drawio` 同目录（spec §5.8.6）。
+**四件套归档**：`docs/0.2.2/` 齐备 `spec.md`、`design.md`、`tasks.md`、`release-v0.2.2-development-notes.md`，与 `contract/`、`dsh-java-architecture.drawio` 同目录（spec §5.8.6）。
 
 ## 2.11 测试策略
 
@@ -1519,4 +1519,4 @@ ScheduleTiming ..> RRule : RRULE 解析派生
 
 ---
 
-> **文档边界声明**：本文档仅定义"怎么做（How）"的架构与接口设计，不含逐行代码实现；任务拆解与实施顺序由后续 `tasks.md` 承接，开发说明由 `release-v0.2.2-development-notes.md` 随实现产出。三者与本文档统一归档于 `docs/spec/0.2.2/`。
+> **文档边界声明**：本文档仅定义"怎么做（How）"的架构与接口设计，不含逐行代码实现；任务拆解与实施顺序由后续 `tasks.md` 承接，开发说明由 `release-v0.2.2-development-notes.md` 随实现产出。三者与本文档统一归档于 `docs/0.2.2/`。

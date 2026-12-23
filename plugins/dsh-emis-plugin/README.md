@@ -33,7 +33,7 @@
 ```bash
 cd dsh-java
 mvn -pl plugins/dsh-emis-plugin -am -DskipTests package
-# 产物：plugins/dsh-emis-plugin/target/dsh-emis-plugin-0.2.3.jar
+# 产物：plugins/dsh-emis-plugin/target/dsh-emis-plugin-0.3.0.jar
 ```
 
 - 将 JAR 放入 harness `plugins/` 目录，通过 preset 或插件加载 API 安装。

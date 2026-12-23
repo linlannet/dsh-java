@@ -8,7 +8,7 @@
       "sessionId": "s-1001",
       "toolName": "shell_execute",
       "displayCommand": "rm -rf build",
-      "arguments": { "cmd": "rm -rf build", "cwd": "/Users/mac/Workspace/linlannet/dsh-java" },
+      "arguments": { "cmd": "rm -rf build", "cwd": "/Volumes/WORK/Workspace/linlannet/dsh-java" },
       "createdAt": "2026-10-29T14:05:00Z"
     }
   ],

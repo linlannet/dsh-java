@@ -131,6 +131,6 @@ fixture 均为**归一化后的领域对象**（服务端 `code/info/data` 信�
 配套校验脚本：`console-contract.check.mjs`（控制台）。需后端已启动：
 
 ```bash
-node dsh-java/docs/spec/0.2.2/contract/console-contract.check.mjs
+node dsh-java/docs/0.2.2/contract/console-contract.check.mjs
 # BASE_URL=http://127.0.0.1:8090 ROOM_ID=room_xxx node console-contract.check.mjs
 ```

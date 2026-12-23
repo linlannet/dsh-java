@@ -207,13 +207,13 @@
 
 ### 6.1 [建议] 修正 mobile 契约夹具引用路径为版本化目录
 - **涉及文件/路径**：`dsh-mobile/shared/src/commonTest/kotlin/net/linlan/dsh/dsh/DshContractTest.kt:16`（注释仍指旧路径 `docs/spec/contract/fixtures`）
-- **具体改动**：将引用说明修正为版本化目录 `dsh-java/docs/spec/0.2.2/contract/fixtures`（与 desktop `tests/unit/contract.test.ts:18` 口径一致）。
+- **具体改动**：将引用说明修正为版本化目录 `dsh-java/docs/0.2.2/contract/fixtures`（与 desktop `tests/unit/contract.test.ts:18` 口径一致）。
 - **依赖**：1.1
-- **验收标准**：测试代码中引用的夹具目录为 `docs/spec/0.2.2/contract/fixtures`；无旧路径残留。
+- **验收标准**：测试代码中引用的夹具目录为 `docs/0.2.2/contract/fixtures`；无旧路径残留。
 - **级别**：【建议】
 
 ### 6.2 [可选] 评估并同步新增 `feishu-bots.json` 夹具镜像
-- **涉及文件/路径**：`dsh-mobile/shared/src/commonTest/.../DshContractTest.kt`（内嵌镜像）、`dsh-java/docs/spec/0.2.2/contract/fixtures/feishu-bots.json`
+- **涉及文件/路径**：`dsh-mobile/shared/src/commonTest/.../DshContractTest.kt`（内嵌镜像）、`dsh-java/docs/0.2.2/contract/fixtures/feishu-bots.json`
 - **具体改动**：因 KMP commonTest 无通用文件 IO 采用内嵌镜像；当 `contractVersion` 未变更时可不新增镜像，如后续契约升级需固化到 0.2.2 目录。
 - **依赖**：6.1
 - **验收标准**：`contractVersion=1` 不变时可不新增；如新增则镜像内容与 canonical fixtures 一致。
@@ -399,7 +399,7 @@
 | 5.3 desktop 内嵌 JAR 一致 | 完成 | 内嵌 JAR SHA-256 == 主工程 exec JAR（`991e43b9…c3f951`） |
 | 5.4 desktop CHANGELOG | 完成 | 新增 [0.2.2] 条目（`tauri:build` 重打包待 CI） |
 | 5.5 desktop 声明-构件一致性 | 完成 | 5 处声明 + 内嵌构件均为 0.2.2 |
-| 6.1 mobile 夹具路径版本化 | 完成 | `DshContractTest.kt` 注释改为 `docs/spec/0.2.2/contract/fixtures` |
+| 6.1 mobile 夹具路径版本化 | 完成 | `DshContractTest.kt` 注释改为 `docs/0.2.2/contract/fixtures` |
 | 7.1 release CHANGELOG | 完成 | 新增 0.2.2 条目 |
 | 7.2/7.3 release 重新打包 | 完成 | `dist/dsh-java-app.jar` 与根目录缓存哈希 == 主工程 exec JAR（`991e43b9…c3f951`） |
 | 8.1 一致性红线校验 | 完成 | 无 `0.2.1` 残留、无浮动版本、内嵌 JAR 一致 |

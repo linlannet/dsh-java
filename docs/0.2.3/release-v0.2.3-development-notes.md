@@ -73,7 +73,7 @@ v0.2.3 以**移动端接入**为主线，包含三块内容：
 2. **小程序真机链路待验证**：`MiniAppLoginUseCaseTest` 已补齐（未配置 50300、空 code、成功换取 `mini_` 令牌、errcode/缺 openid、网络异常 50200、无效会话共 7 用例）；真机 `wx.login` 端到端验证仍待微信凭据配置。
 3. **openid 未绑定业务账号**：本版本仅完成登录换取会话令牌。
 4. **设备 token 无细粒度权限**：通过校验即等价主 Key 放行，不做按设备裁剪。
-5. **0.2.3 详情路径**：`CHANGELOG.md` 中 0.2.3 的详情链接最初误写为 `docs/spec/0.2.2/`，已随四件套归档至 `docs/spec/0.2.3/`。
+5. **0.2.3 详情路径**：`CHANGELOG.md` 中 0.2.3 的详情链接最初误写为 `docs/0.2.2/`，已随四件套归档至 `docs/0.2.3/`。
 6. **连接器缓存不跨重启**：账号状态、待授权 state 与 AES-GCM 令牌缓存均为进程内实现，重启后需重新连接，多实例之间不共享；
 7. **厂商提供方**：本版已由 `dsh-connector-providers` 插件注册飞书、企业微信、钉钉（服务端取号）以及 Notion、Linear（OAuth2 授权码）；凭据未配置时对应 Provider 不注册，页面明确显示"提供方未注册"，不会伪报已连接；通用 MCP 账号注册表复用既有 `ConnectorAccountRegistry`/`ConnectorAccountService`，不再新增平行实现。
 8. **upstream-skills 仅元数据**：当前环境未提供可核验的参考源提交哈希，`BundleDefinition.BASE` 中 40 位值 `ca6aadb548a1aea47e8eb96db0aa980af46ad8d0` 是本项目实现基线提交，并非声称的上游技能提交；本版不包含下载器、profile 缓存或旧版本替换器。
